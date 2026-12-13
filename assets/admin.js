@@ -73,6 +73,19 @@
     async sessions(pid) { return demo.sessions.filter((s) => s.project_id === pid).sort((a, b) => b.session_date.localeCompare(a.session_date)); },
     async addSession(row) { const s = { id: 'n' + Date.now(), checkin_open_until: null, ...row }; demo.sessions.push(s); return s; },
     async students() { return demo.students; },
+    async roster() {
+      return demo.students.map((x, i) => ({ ...x, email: i === 0 ? 'lthmadara@gmail.com' : '', school: i === 0 ? '國立高雄應用科技大學' : '示範大學', department: i === 0 ? '機械工程系' : '企業管理系', birthday: null, address: null, enrolled_at: '2026-09-01' }));
+    },
+    async projectAttendance() {
+      const out = [];
+      Object.entries(demo.attendance).forEach(([sid, list]) => {
+        const sess = demo.sessions.find((x) => x.id === sid);
+        list.forEach((a) => out.push({ ...a, session_id: sid, title: sess?.title || '', session_date: sess?.session_date || '' }));
+      });
+      // 示範：每位學員給幾筆歷史出席
+      demo.students.forEach((st2, i) => { for (let k = 0; k < (i % 4) + 3; k++) out.push({ user_id: st2.user_id, attended_via: k % 3 ? '現場' : '直播', checked_at: `2026-1${k % 2}-0${k + 1}T09:3${k}:00+08:00`, session_id: 'h' + k, title: ['創意思考與提案技巧(上)', '創意思考與提案技巧(下)', '職涯認知與實務(上)', '職涯認知與實務(下)', 'DISC性格特質分析(上)', 'DISC性格特質分析(下)'][k], session_date: ['2026-11-15', '2026-11-15', '2026-11-22', '2026-11-22', '2026-12-06', '2026-12-06'][k] }); });
+      return out;
+    },
     async handouts(pid) { return demo.handouts.filter((h) => h.project_id === pid); },
     async lessons(pid) { return demo.lessons.filter((l) => l.project_id === pid); },
     async addLesson(row) { demo.lessons.push({ id: 'l' + Date.now(), is_published: true, ...row }); },
@@ -123,10 +136,23 @@
     async students(pid) {
       const rows = must(await sb.from('enrollments').select('user_id,student_no,status,profiles(full_name,login_phone)').eq('project_id', pid).neq('status', 'paused'));
       return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, full_name: r.profiles?.full_name || '(未填姓名)', phone: r.profiles?.login_phone || '' }))
-        .sort((a, b) => String(a.student_no || '').localeCompare(String(b.student_no || '')));
+        .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'zh-Hant'));
     },
     async attendance(sid) { return must(await sb.from('attendance').select('user_id,attended_via,checked_at').eq('session_id', sid)); },
     async upsertStudent(r) { return must(await sb.rpc('admin_upsert_student', r)); },
+    async roster(pid) {
+      const rows = must(await sb.from('enrollments').select('user_id,student_no,status,enrolled_at,profiles(full_name,login_phone,email,school,department,birthday,address)').eq('project_id', pid));
+      return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, status: r.status, enrolled_at: r.enrolled_at, full_name: r.profiles?.full_name || '', phone: r.profiles?.login_phone || '', email: r.profiles?.email || '', school: r.profiles?.school || '', department: r.profiles?.department || '', birthday: r.profiles?.birthday || '', address: r.profiles?.address || '' }));
+    },
+    async projectAttendance(pid) {
+      const out = []; const size = 1000;
+      for (let from = 0; ; from += size) {
+        const rows = must(await sb.from('attendance').select('user_id,attended_via,checked_at,session_id,class_sessions!inner(project_id,title,session_date)').eq('class_sessions.project_id', pid).range(from, from + size - 1));
+        rows.forEach((r) => out.push({ user_id: r.user_id, attended_via: r.attended_via, checked_at: r.checked_at, session_id: r.session_id, title: r.class_sessions.title, session_date: r.class_sessions.session_date }));
+        if (rows.length < size) break;
+      }
+      return out;
+    },
     async handouts(pid) { return must(await sb.from('handouts').select('id,project_id,title,lecturer,file_path,file_size,is_published').eq('project_id', pid).order('sort_order').order('created_at', { ascending: false })); },
     async uploadHandout(pid, slug, file, title, lecturer) {
       const path = `${slug}/${crypto.randomUUID()}.pdf`;
@@ -261,21 +287,25 @@
 
   // ---------- 學員管理 ----------
   const normPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (/^8869\d{8}$/.test(d)) d = '0' + d.slice(3); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
-  const CSV_COLS = ['手機', '身分證字號', '姓名', 'Email', '學校', '科系', '生日', '地址', '學號'];
+  const CSV_COLS = ['手機', '身分證字號', '姓名', 'Email', '學校', '科系', '生日', '地址'];
   function toRpcRow(c, slug) {
     const bd = String(c[6] || '').trim().replace(/[/.]/g, '-');
     return {
       p_phone: normPhone(c[0]), p_national_id: String(c[1] || '').trim().toUpperCase(), p_full_name: String(c[2] || '').trim(),
       p_email: c[3] || null, p_school: c[4] || null, p_department: c[5] || null,
       p_birthday: /^\d{4}-\d{1,2}-\d{1,2}$/.test(bd) ? bd : null, p_address: c[7] || null,
-      p_project_slug: slug, p_student_no: c[8] || null
+      p_project_slug: slug, p_student_no: null
     };
   }
 
   async function viewStudents() {
     stopPoll(); st.view = 'students';
     $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
-    st.students = await api.students(st.pid);
+    const [roster, att] = await Promise.all([api.roster(st.pid), api.projectAttendance(st.pid)]);
+    st.roster = roster; st.projAtt = att;
+    const cnt = {}; att.forEach((a) => { cnt[a.user_id] = (cnt[a.user_id] || 0) + 1; });
+    st.roster.forEach((r) => { r.count = cnt[r.user_id] || 0; });
+    st.roster.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'zh-Hant'));
     const proj = st.projects.find((p) => p.id === st.pid);
     $app.innerHTML = shell(`
       ${topToolbar()}
@@ -288,10 +318,7 @@
               <div class="field"><label for="s_phone">手機號碼（登入帳號）*</label><input id="s_phone" type="tel" inputmode="numeric" placeholder="09xxxxxxxx"></div>
               <div class="field"><label for="s_id">身分證字號（初始密碼）</label><input id="s_id" autocapitalize="characters" autocomplete="off" placeholder="新學員必填"></div>
             </div>
-            <div class="grid grid-2">
-              <div class="field"><label for="s_name">姓名 *</label><input id="s_name"></div>
-              <div class="field"><label for="s_no">學號</label><input id="s_no" placeholder="例如 AITC-2026-001"></div>
-            </div>
+            <div class="field"><label for="s_name">姓名 *</label><input id="s_name"></div>
             <div class="field"><label for="s_email">Email</label><input id="s_email" type="email"></div>
             <div class="grid grid-2">
               <div class="field"><label for="s_school">學校</label><input id="s_school"></div>
@@ -308,24 +335,38 @@
           <h2 class="section-title">批次匯入</h2>
           <form class="card form" id="bulkForm">
             <p class="hint" style="margin:0">從 Excel／Google 試算表複製貼上即可，欄位順序：<br><strong>${CSV_COLS.join('、')}</strong><br>第一列是標題會自動略過。</p>
-            <textarea id="bulk" rows="7" style="width:100%;border:1.5px solid #cfd0dc;border-radius:12px;padding:10px;font:inherit;font-size:15px" placeholder="0911222333	A123456789	王小明	ming@example.com	○○大學	資訊管理系	2004-05-20	台北市…	AITC-2026-001"></textarea>
+            <textarea id="bulk" rows="7" style="width:100%;border:1.5px solid #cfd0dc;border-radius:12px;padding:10px;font:inherit;font-size:15px" placeholder="0911222333	A123456789	王小明	ming@example.com	○○大學	資訊管理系	2004-05-20	台北市…"></textarea>
             <div id="bulkMsg"></div>
             <button class="btn btn-primary btn-block" type="submit">開始匯入</button>
           </form>
         </div>
         <div>
-          <h2 class="section-title">${esc(proj?.name || '')} 學員（${st.students.length} 人）</h2>
-          <div class="card">${st.students.map((x) => `<div class="stu"><div><div class="nm">${esc(x.full_name)}</div>
-              <div class="sub">${esc(x.student_no || '—')}｜${esc(x.phone || '')}</div></div></div>`).join('') || '<div class="hint">還沒有學員</div>'}</div>
+          <h2 class="section-title">學員查詢（${st.roster.length} 人）</h2>
+          <div class="btn-row" style="justify-content:flex-start;margin-bottom:10px">
+            <button class="btn btn-line" data-act="csv-roster">⬇ 匯出學員名單 CSV</button>
+            <button class="btn btn-line" data-act="csv-att">⬇ 匯出出席明細 CSV</button>
+          </div>
+          <input class="stu-search" id="rq" placeholder="搜尋姓名、手機、學校、科系">
+          <div class="card" id="rosterList"></div>
+          <div id="stuDetail"></div>
         </div>
       </div>`);
     bindTopToolbar();
+    const rq = document.getElementById('rq');
+    const drawRoster = () => {
+      const q = rq.value.trim().toLowerCase();
+      const list = st.roster.filter((x) => !q || [x.full_name, x.phone, x.school, x.department].join(' ').toLowerCase().includes(q));
+      document.getElementById('rosterList').innerHTML = list.slice(0, 200).map((x) => `<button class="stu stu-btn" data-act="stu-detail" data-uid="${esc(x.user_id)}">
+          <div><div class="nm">${esc(x.full_name || '(未填姓名)')}</div><div class="sub">${esc(x.phone)}${x.school ? '｜' + esc(x.school) : ''}${x.department ? ' ' + esc(x.department) : ''}</div></div>
+          <span class="pill pill-green">${x.count} 堂</span></button>`).join('') || '<div class="hint">沒有符合的學員</div>';
+    };
+    rq.addEventListener('input', drawRoster); drawRoster();
     const slug = proj?.slug || 'aitc';
     document.getElementById('stuForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
       const m = document.getElementById('stuMsg');
-      const row = toRpcRow([v('s_phone'), v('s_id'), v('s_name'), v('s_email'), v('s_school'), v('s_dept'), v('s_bd'), v('s_addr'), v('s_no')], slug);
+      const row = toRpcRow([v('s_phone'), v('s_id'), v('s_name'), v('s_email'), v('s_school'), v('s_dept'), v('s_bd'), v('s_addr')], slug);
       if (!/^09\d{8}$/.test(row.p_phone)) { m.innerHTML = '<div class="msg msg-err">手機號碼格式不對（09 開頭共 10 碼）</div>'; return; }
       if (!row.p_full_name) { m.innerHTML = '<div class="msg msg-err">姓名必填</div>'; return; }
       const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
@@ -357,6 +398,32 @@
       document.getElementById('bulkMsg').innerHTML = `<div class="msg ${fails.length ? 'msg-err' : 'msg-ok'}">完成：成功 ${ok} 筆${fails.length ? `，失敗 ${fails.length} 筆<br>${fails.map(esc).join('<br>')}` : ''}</div>`;
     });
   }
+
+  function showStudentDetail(uid) {
+    const x = st.roster.find((r) => r.user_id === uid); if (!x) return;
+    const list = st.projAtt.filter((a) => a.user_id === uid).sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)));
+    const kv = [['姓名', x.full_name], ['手機（帳號）', x.phone], ['Email', x.email], ['學校', x.school], ['科系', x.department], ['生日', x.birthday], ['地址', x.address], ['加入日期', x.enrolled_at]];
+    const el = document.getElementById('stuDetail');
+    el.innerHTML = `<div class="card" style="margin-top:14px;border-top:6px solid var(--purple-500)">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:20px">${esc(x.full_name)}｜已上課 ${list.length} 堂</h3>
+        <button class="link-btn" data-act="stu-close">關閉</button></div>
+      <div class="kv">${kv.map(([k, v]) => `<div class="item"><span class="k">${k}</span><span class="v">${esc(v || '—')}</span></div>`).join('')}</div>
+      <h4 style="margin:16px 0 6px">上課紀錄</h4>
+      ${list.map((a) => `<div class="stu"><div><div class="nm" style="font-weight:600">${esc(a.title)}</div><div class="sub">${esc(a.session_date)}｜${esc(a.attended_via)}</div></div></div>`).join('') || '<div class="hint">尚無出席紀錄</div>'}
+      <p class="hint">要修改資料，請在左邊「新增／更新學員」用同一支手機重新儲存。</p>
+    </div>`;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function downloadCsv(name, header, rows) {
+    const cell = (v) => { const t = String(v ?? ''); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const csv = '\ufeff' + [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const stamp = () => today().replace(/-/g, '');
 
   // ---------- 電子講義 ----------
   const fmtSize = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`) : '');
@@ -469,7 +536,7 @@
     const open = tok?.is_open;
     const attMap = new Map(st.att.map((a) => [a.user_id, a]));
     const q = st.filter.toLowerCase();
-    const list = st.students.filter((x) => !q || (x.full_name + (x.student_no || '') + (x.phone || '')).toLowerCase().includes(q));
+    const list = st.students.filter((x) => !q || (x.full_name + (x.phone || '')).toLowerCase().includes(q));
     const present = st.students.filter((x) => attMap.has(x.user_id)).length;
 
     if (st.projector && open) {
@@ -510,11 +577,11 @@
         </div>
         <div class="card">
           <h2 style="margin:0 0 10px;font-size:20px">學員名單（${present}/${st.students.length}）</h2>
-          <input class="stu-search" id="flt" placeholder="搜尋姓名、學號或手機" value="${esc(st.filter)}">
+          <input class="stu-search" id="flt" placeholder="搜尋姓名或手機" value="${esc(st.filter)}">
           <div>${list.map((x) => {
             const a = attMap.get(x.user_id);
             return `<div class="stu"><div><div class="nm">${esc(x.full_name)}</div>
-                <div class="sub">${esc(x.student_no || '')}${x.phone ? `｜${esc(x.phone.slice(-3))}` : ''}${a ? `｜${esc(a.attended_via)} ${esc(fmtTime(a.checked_at))}` : ''}</div></div>
+                <div class="sub">${x.phone ? `手機末三碼 ${esc(x.phone.slice(-3))}` : ''}${a ? `｜${esc(a.attended_via)} ${esc(fmtTime(a.checked_at))}` : ''}</div></div>
               ${a ? `<button class="btn btn-line" data-act="unmark" data-uid="${esc(x.user_id)}">✓ 已報到</button>`
                   : `<button class="btn btn-green" data-act="mark" data-uid="${esc(x.user_id)}">手動報到</button>`}</div>`;
           }).join('') || '<div class="hint" style="padding:12px 0">沒有符合的學員</div>'}</div>
@@ -569,6 +636,19 @@
       if (act === 'logout') { stopPoll(); await api.signOut(); viewLogin(); }
       else if (act === 'pick') { await openConsole(el.dataset.id); }
       else if (act === 'view-students') { await viewStudents(); }
+      else if (act === 'stu-detail') { showStudentDetail(el.dataset.uid); }
+      else if (act === 'stu-close') { document.getElementById('stuDetail').innerHTML = ''; }
+      else if (act === 'csv-roster') {
+        const slug = st.projects.find((p) => p.id === st.pid)?.slug || 'project';
+        downloadCsv(`學員名單_${slug}_${stamp()}.csv`, ['姓名', '手機', 'Email', '學校', '科系', '生日', '地址', '加入日期', '已上課堂數'],
+          st.roster.map((x) => [x.full_name, x.phone, x.email, x.school, x.department, x.birthday, x.address, x.enrolled_at, x.count]));
+      }
+      else if (act === 'csv-att') {
+        const slug = st.projects.find((p) => p.id === st.pid)?.slug || 'project';
+        const by = Object.fromEntries(st.roster.map((x) => [x.user_id, x]));
+        downloadCsv(`出席明細_${slug}_${stamp()}.csv`, ['上課日期', '課程', '姓名', '手機', '報到方式', '報到時間'],
+          st.projAtt.slice().sort((a, b) => String(a.session_date).localeCompare(String(b.session_date))).map((a) => { const x = by[a.user_id] || {}; return [a.session_date, a.title, x.full_name, x.phone, a.attended_via, a.checked_at ? new Date(a.checked_at).toLocaleString('zh-TW', { hour12: false }) : '']; }));
+      }
       else if (act === 'view-handouts') { await viewHandouts(); }
       else if (act === 'view-lessons') { await viewLessons(); }
       else if (act === 'ls-toggle') { await api.setLessonPublished(el.dataset.id, el.dataset.on === '1'); await viewLessons(); }

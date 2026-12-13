@@ -137,6 +137,43 @@ button, input { font: inherit; }
 
 .empty { text-align: center; color: var(--ink-3); padding: 34px 16px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); }
 
+/* ---------- 專案首頁 ---------- */
+.proj-hero { background: var(--purple-900); }
+.proj-hero img { display: block; width: 100%; max-width: 1200px; margin: 0 auto; height: auto; }
+.proj-head { padding: 20px 0 6px; }
+.proj-head h1 { margin: 0; font-size: 26px; line-height: 1.35; }
+.proj-head .sub { margin: 4px 0 0; color: var(--ink-2); }
+.proj-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.proj-cta .btn { flex: 1 1 140px; }
+.chip-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }
+.chip { background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; color: var(--purple-700); text-decoration: none; }
+.chip:hover { border-color: var(--purple-500); }
+.member-card { margin-top: 18px; border-top: 6px solid var(--green); }
+.member-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+.member-top h2 { margin: 0; font-size: 21px; }
+.member-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (min-width: 720px) { .member-grid { grid-template-columns: repeat(4, 1fr); } }
+.member-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 8px; border-radius: 14px; background: var(--bg); text-decoration: none; color: var(--ink); border: 1.5px solid var(--line); }
+.member-btn:hover { border-color: var(--purple-500); }
+.member-btn .mi { font-size: 28px; line-height: 1.2; }
+.member-btn .ml { font-weight: 800; font-size: 17px; }
+.member-btn .mh { font-size: 13px; color: var(--ink-3); }
+.region-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.region-tabs button { min-height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-weight: 700; color: var(--ink-2); cursor: pointer; padding: 0 4px; }
+.region-tabs button.on { background: var(--green); border-color: var(--green); color: #1f2a00; }
+.region-tabs small { display: inline-block; margin-left: 4px; background: rgba(0,0,0,.08); border-radius: 999px; padding: 0 7px; font-size: 12px; }
+.past { margin-top: 14px; }
+.past summary { cursor: pointer; color: var(--purple-700); font-weight: 600; padding: 8px 0; }
+.news { padding: 6px 18px; }
+.news-item { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.news-item:last-child { border-bottom: 0; }
+.news-item .nt { font-weight: 600; }
+.news-item .nd { color: var(--ink-3); font-size: 14px; flex: 0 0 auto; }
+.svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.svc { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 14px; text-decoration: none; color: var(--purple-700); font-weight: 700; text-align: center; font-size: 16px; }
+.tabs { margin-top: 4px; }
+@media (min-width: 720px) { .tabs { grid-template-columns: repeat(6, 1fr) !important; } }
+
 /* ---------- 電子講義 ---------- */
 .handout { align-items: flex-start; }
 .pdf-icon { flex: 0 0 auto; width: 52px; height: 64px; border-radius: 8px; background: #fdecec; color: #c0392b; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #f3c4c0; }

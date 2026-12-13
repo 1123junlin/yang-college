@@ -36,23 +36,28 @@
     profile: { full_name: '測試學員', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
     enrollment: { student_no: 'AITC-2026-018', status: 'active', enrolled_at: '2026-09-01' },
     sessions: [
-      ['s1', '2026-09-13', '開訓典禮與職場競爭力導論', '楊智為 老師', '台北', '大師講座'],
-      ['s2', '2026-09-27', '時間管理與目標設定(上)', '陳致遠 老師', '台北', '實務演練'],
-      ['s3', '2026-09-27', '時間管理與目標設定(下)', '陳致遠 老師', '台北', '實務演練'],
-      ['s4', '2026-10-11', 'AI學習與應用實務(上)', '鍾婷 老師', '線上直播', '直播課'],
-      ['s5', '2026-10-11', 'AI學習與應用實務(下)', '鍾婷 老師', '線上直播', '直播課'],
-      ['s6', '2026-10-25', '職場簡報設計技巧(上)', '王東明 老師', '台北', '實務演練'],
-      ['s7', '2026-10-25', '職場簡報設計技巧(下)', '王東明 老師', '台北', '實務演練'],
-      ['s8', '2026-11-15', '愛情社會學(上)', '孫中興 老師', '台北', '大師講座'],
-      ['s9', '2026-11-29', '團隊溝通與衝突管理', '楊迺仁 老師', '台北', '實務演練'],
-      ['s10', '2026-12-13', 'MBTI自我人格分析(上)', '陳致遠 老師', '台北', '實務演練'],
-      ['s11', '2026-12-13', 'MBTI自我人格分析(下)', '陳致遠 老師', '台北', '實務演練'],
-      ['s12', '2027-01-10', '台上表達實務技巧(上)', '王東明 老師', '台北', '實務演練'],
-      ['s13', '2027-01-10', '台上表達實務技巧(下)', '王東明 老師', '台北', '實務演練'],
-      ['s14', '2027-01-24', '表達能力理論與技巧(上)', '楊迺仁 老師', '台北', '大師講座']
+      ['s1', '2026-11-15', '創意思考與提案技巧(上)', '吳佳臻 老師｜台灣青年社會服務推展協會講師', '台北', '實務演練'],
+      ['s2', '2026-11-15', '創意思考與提案技巧(下)', '吳佳臻 老師｜台灣青年社會服務推展協會講師', '台北', '實務演練'],
+      ['s3', '2026-11-22', '職涯認知與實務(上)－找到自己想要的出路', '楊智為 老師｜勤智企管顧問有限公司 總經理', '台北', '大師講座'],
+      ['s4', '2026-11-22', '職涯認知與實務(下)－職場存活最重要的三件事', '楊智為 老師｜勤智企管顧問有限公司 總經理', '台北', '大師講座'],
+      ['s5', '2026-12-06', 'DISC性格特質分析(上)－原來我是這樣的人', '羅懿芬 老師｜卓越華人訓練團隊 執行總監', '台北', '實務演練'],
+      ['s6', '2026-12-06', 'DISC性格特質分析(下)－原來我是這樣的人', '羅懿芬 老師｜卓越華人訓練團隊 執行總監', '台北', '實務演練'],
+      ['s10', '2026-12-13', 'MBTI自我人格分析(上)－拒絕內耗，看見自己的優勢與內在超能力', '陳致遠 老師｜瑞星管理顧問股份有限公司 副理', '台北', '實務演練'],
+      ['s11', '2026-12-13', 'MBTI自我人格分析(下)－拒絕內耗，看見自己的優勢與內在超能力', '陳致遠 老師｜瑞星管理顧問股份有限公司 副理', '台北', '實務演練'],
+      ['s12', '2027-01-10', '台上表達實務技巧(上)', '王東明 老師｜京城創藝 創意行銷總監', '台北', '實務演練'],
+      ['s13', '2027-01-10', '台上表達實務技巧(下)', '王東明 老師｜京城創藝 創意行銷總監', '台北', '實務演練'],
+      ['s14', '2027-01-24', '表達能力理論與技巧(上)', '楊迺仁 老師｜世新大學口語傳播系 講師', '台北', '大師講座'],
+      ['s15', '2027-01-24', '表達能力理論與技巧(下)', '楊迺仁 老師｜世新大學口語傳播系 講師', '台北', '大師講座'],
+      ['s16', '2027-02-14', 'KPI目標管理實務(上)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練'],
+      ['s17', '2027-02-14', 'KPI目標管理實務(下)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練']
     ].map(([id, session_date, title, lecturer, region, session_type]) => ({ id, session_date, title, lecturer, region, session_type })),
-    attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '直播'], ['s5', '直播'], ['s6', '現場'], ['s7', '現場'], ['s8', '補課'], ['s9', '現場']]
+    attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']]
       .map(([session_id, attended_via]) => ({ session_id, attended_via })),
+    announcements: [
+      { id: 'a1', title: '【最新公告】AI新世代未來企業人才培訓營 2026年9月-2027年2月全台課程表', url: 'https://www.i-talent.com.tw/files/11-1005-374.php', published_on: '2026-07-10' },
+      { id: 'a2', title: '【公告】11/15(日)台北課程異動訊息', url: 'https://www.i-talent.com.tw/files/11-1005-306.php', published_on: '2026-10-27' },
+      { id: 'a3', title: '【學員服務】讓學長姐來為你領路', url: 'http://www.i-talent.com.tw/files/11-1005-388.php', published_on: '2024-03-16' }
+    ],
     certificates: [
       { id: 'c1', title: '2026 秋季 AI學習與應用實務 研修證書', issued_on: '2026-10-20', file_path: 'demo/c1.pdf' }
     ],
@@ -88,6 +93,8 @@
     async profile() { return demoData.profile; },
     async enrollment(p) { return p.slug === 'aitc' ? demoData.enrollment : null; },
     async sessions() { return demoData.sessions; },
+    async publicSessions() { return demoData.sessions; },
+    async announcements() { return demoData.announcements; },
     async attendance() { return demoData.attendance; },
     async certificates() { return demoData.certificates; },
     async certUrl() { return null; },
@@ -137,7 +144,9 @@
     },
     async profile() { return must(await sb.from('profiles').select('full_name,phone,email,school,department,address,birthday').eq('id', this._user.id).single()); },
     async enrollment(p) { return must(await sb.from('enrollments').select('student_no,status,enrolled_at').eq('project_id', p.id).eq('user_id', this._user.id).maybeSingle()); },
-    async sessions(p) { return must(await sb.from('class_sessions').select('id,session_date,title,lecturer,region,session_type').eq('project_id', p.id).order('session_date')); },
+    async sessions(p) { return must(await sb.from('class_sessions').select('id,session_date,title,lecturer,region,session_type,info_url').eq('project_id', p.id).order('session_date')); },
+    async publicSessions(p) { return must(await sb.from('class_sessions').select('id,session_date,start_time,title,lecturer,region,session_type,info_url').eq('project_id', p.id).order('session_date').order('start_time')); },
+    async announcements(p) { return must(await sb.from('announcements').select('id,title,url,published_on').eq('project_id', p.id).eq('is_published', true).order('published_on', { ascending: false }).limit(6)); },
     async attendance(p) {
       const rows = must(await sb.from('attendance').select('session_id,attended_via,class_sessions!inner(project_id)').eq('user_id', this._user.id).eq('class_sessions.project_id', p.id));
       return rows.map((r) => ({ session_id: r.session_id, attended_via: r.attended_via }));
@@ -244,7 +253,7 @@
             <span class="pc-name">${esc(p.name)}</span></div>
           ${p.portal_enabled && p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}
           ${p.portal_enabled
-            ? `<a class="btn btn-primary btn-block" href="${esc(href)}">進入學習專區</a>`
+            ? `<a class="btn btn-primary btn-block" href="${esc(href)}">進入課程首頁</a>`
             : (href ? `<a class="btn btn-line btn-block" href="${esc(href)}"${ext}>前往活動官網 ↗</a>` : '')}
         </div>
       </article>`;
@@ -262,7 +271,8 @@
   const phoneField = (label = '手機號碼') => `<div class="field"><label for="phone">${label}</label>
     <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="09xxxxxxxx" maxlength="13" required></div>`;
 
-  function viewLogin(p) {
+  const TAB_NAMES = { videos: '線上課程', handouts: '電子講義', classes: '上課紀錄', certs: '證書', profile: '個人資料', overview: '學習總覽' };
+  function viewLogin(p, tab) {
     return shell(`
       <section class="hero"><div class="wrap">
         <span class="tag">學員登入</span>
@@ -270,7 +280,7 @@
         ${p.subtitle ? `<p>${esc(p.subtitle)}</p>` : ''}
       </div></section>
       <div class="wrap lift"><div class="card" style="max-width:480px;margin:0 auto">
-        <h2 style="margin:0 0 6px;font-size:22px">登入學員專區</h2>
+        <h2 style="margin:0 0 6px;font-size:22px">${tab && TAB_NAMES[tab] ? `登入後即可查看「${TAB_NAMES[tab]}」` : '登入學員專區'}</h2>
         <p class="hint" style="margin:0 0 18px">帳號是報名時登記的手機號碼，密碼是身分證字號（如果改過，請用新密碼）。</p>
         <form class="form" id="authForm" novalidate>
           <div id="formMsg" role="alert"></div>
@@ -278,7 +288,7 @@
           <div class="field"><label for="pw">密碼（身分證字號）</label>
             <input id="pw" name="pw" type="password" autocomplete="current-password" autocapitalize="characters" placeholder="例如 A123456789" required></div>
           <button class="btn btn-primary btn-block" type="submit">登入</button>
-          <a class="link-btn" href="#/">回到專案列表</a>
+          <a class="link-btn" href="${p.slug ? `#/p/${encodeURIComponent(p.slug)}` : '#/'}">← 回到課程首頁</a>
           ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：手機 0911433360、密碼 N125549242</p>' : ''}
           <p class="hint" style="margin:0">忘記密碼或還沒開通帳號，請聯絡客服：${esc(C.ORG.email)}</p>
         </form>
@@ -308,8 +318,90 @@
     });
   }
 
+  // ============ 專案公開首頁 ============
+  // 這些連結指向原官網；之後要換掉可改這裡
+  const SITE_LINKS = {
+    aitc: {
+      nav: [
+        ['品牌故事', 'http://www.i-talent.com.tw/files/11-1005-265.php'],
+        ['關於我們', 'http://www.i-talent.com.tw/files/11-1005-266.php'],
+        ['課程介紹', 'https://www.i-talent.com.tw/files/11-1005-336.php'],
+        ['專業講師', 'https://www.i-talent.com.tw/files/11-1005-355.php'],
+        ['上課地點', 'https://www.i-talent.com.tw/files/11-1005-268.php'],
+        ['學長姐分享', 'http://www.i-talent.com.tw/files/11-1005-388.php'],
+        ['Q&A', 'http://www.i-talent.com.tw/files/11-1005-315.php']
+      ],
+      signup: 'http://www.i-talent.com.tw/files/11-1005-338.php',
+      services: [
+        ['研修證書申請', 'https://www.i-talent.com.tw/files/87-1005-57.php'],
+        ['最新課程表下載', 'https://www.i-talent.com.tw/files/11-1005-292.php'],
+        ['推薦函申請書', 'https://www.i-talent.com.tw/files/87-1005-207.php'],
+        ['課程相關問題諮詢', 'https://www.i-talent.com.tw/files/87-1005-40.php']
+      ]
+    }
+  };
+  const REGIONS = ['台北', '台中', '高雄', '線上直播'];
+  let landingRegion = '台北';
+  const extA = (href, text, cls = '') => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+
+  async function viewProjectHome(p) {
+    const [sessions, news] = await Promise.all([api.publicSessions(p), api.announcements(p)]);
+    const L = SITE_LINKS[p.slug] || { nav: [], services: [] };
+    const user = api.user();
+    const t = today();
+    const inRegion = sessions.filter((x) => (x.region || '台北') === landingRegion);
+    const upcoming = inRegion.filter((x) => x.session_date >= t);
+    const past = inRegion.filter((x) => x.session_date < t).reverse();
+    const counts = Object.fromEntries(REGIONS.map((r) => [r, sessions.filter((x) => (x.region || '台北') === r && x.session_date >= t).length]));
+    const memberBtn = (tab, icon, label, hint) => `<a class="member-btn" href="#/p/${encodeURIComponent(p.slug)}/${tab}">
+        <span class="mi" aria-hidden="true">${icon}</span><span class="ml">${label}</span><span class="mh">${user ? hint : '🔒 需登入'}</span></a>`;
+    const schedRow = (x) => sessionRow(x) ;
+    return shell(`
+      <section class="proj-hero">
+        ${p.banner_url ? `<img src="${esc(p.banner_url)}" alt="${esc(p.name)}">` : ''}
+      </section>
+      <div class="wrap">
+        <div class="proj-head">
+          <h1>${esc(p.name)}</h1>
+          ${p.subtitle ? `<p class="sub">${esc(p.subtitle)}</p>` : ''}
+          <div class="proj-cta">
+            ${L.signup ? extA(L.signup, '我要報名 ↗', 'btn btn-green') : ''}
+            <a class="btn btn-line" href="#sched" data-act="scroll" data-target="sched">看課程表</a>
+          </div>
+        </div>
+
+        <nav class="chip-nav" aria-label="課程資訊">${L.nav.map(([t2, u]) => extA(u, t2, 'chip')).join('')}</nav>
+
+        <section class="card member-card">
+          <div class="member-top">
+            <h2>學員專區</h2>
+            ${user ? '<span class="pill pill-green">已登入</span>' : '<span class="hint">帳號：手機號碼｜密碼：身分證字號</span>'}
+          </div>
+          <div class="member-grid">
+            ${memberBtn('videos', '▶', '線上課程', '觀看數位課程')}
+            ${memberBtn('handouts', '📄', '電子講義', '下載 PDF')}
+            ${memberBtn('classes', '🗓', '上課紀錄', '查詢堂數')}
+            ${memberBtn('certs', '🎓', '我的證書', '下載證書')}
+          </div>
+          ${user ? `<a class="link-btn" href="#/p/${encodeURIComponent(p.slug)}/overview">前往我的學習總覽 →</a>` : ''}
+        </section>
+
+        <h2 class="section-title" id="sched">課程表</h2>
+        <div class="region-tabs" role="tablist">${REGIONS.map((r) => `<button role="tab" class="${r === landingRegion ? 'on' : ''}" data-act="region" data-r="${r}">${r}${counts[r] ? `<small>${counts[r]}</small>` : ''}</button>`).join('')}</div>
+        ${upcoming.length ? `<div class="list">${upcoming.map(schedRow).join('')}</div>` : `<div class="empty">${esc(landingRegion)}目前沒有即將開課的課程</div>`}
+        ${past.length ? `<details class="past"><summary>已結束的課程（${past.length}）</summary><div class="list" style="margin-top:12px">${past.map(schedRow).join('')}</div></details>` : ''}
+
+        ${news.length ? `<h2 class="section-title">最新消息</h2>
+          <div class="card news">${news.map((n) => `<a class="news-item" href="${esc(n.url || '#')}" target="_blank" rel="noopener"><span class="nt">${esc(n.title)}</span><span class="nd">${esc(n.published_on)}</span></a>`).join('')}</div>` : ''}
+
+        ${L.services.length ? `<h2 class="section-title">學員服務</h2>
+          <div class="svc-grid">${L.services.map(([t2, u]) => extA(u, t2 + ' ↗', 'svc')).join('')}</div>` : ''}
+        <div style="height:30px"></div>
+      </div>`, { user });
+  }
+
   // ============ 學員專區 ============
-  const TABS = [['overview', '總覽'], ['classes', '上課紀錄'], ['handouts', '電子講義'], ['videos', '線上課程'], ['certs', '證書'], ['profile', '個人資料']];
+  const TABS = [['overview', '我的總覽'], ['classes', '上課紀錄'], ['handouts', '電子講義'], ['videos', '線上課程'], ['certs', '證書'], ['profile', '個人資料']];
   let cache = null; // { slug, data }
   let revealPI = false;
 
@@ -416,7 +508,6 @@
     const r = revealPI;
     const items = [
       ['姓名', pr.full_name || '—'],
-      ['學號', d.enrollment?.student_no || '—'],
       ['手機', r ? (pr.phone || '—') : maskPhone(pr.phone)],
       ['Email', r ? (pr.email || '—') : maskEmail(pr.email)],
       ['學校', pr.school || '—'],
@@ -462,9 +553,10 @@
     return shell(`
       <section class="hero" style="padding-bottom:30px"><div class="wrap welcome">
         <div><span class="tag">${esc(p.name)}</span><h1 style="margin:0">${esc(name)}，歡迎回來</h1>
-        <p>學號 ${esc(d.enrollment.student_no || '—')}</p></div>
+        <p>${esc(d.profile?.school || '')}${d.profile?.department ? ' ' + esc(d.profile.department) : ''}</p></div>
       </div></section>
       <div class="wrap" style="padding-bottom:40px">
+        <a class="link-btn" href="#/p/${encodeURIComponent(p.slug)}" style="display:inline-block;margin-top:10px">← 課程首頁（課程表、最新消息）</a>
         <nav class="tabs" aria-label="學員專區">
           ${TABS.map(([k, t]) => `<a class="tab ${k === tab ? 'active' : ''}" href="#/p/${encodeURIComponent(p.slug)}/${k}">${t}</a>`).join('')}
         </nav>
@@ -586,13 +678,19 @@
       if (seq !== renderSeq) return;
       if (!p || !p.portal_enabled) { location.hash = '#/'; return; }
       document.title = `${p.name}｜${C.SITE_NAME}`;
+      if (!parts[2]) {
+        $app.innerHTML = loading();
+        const html = await viewProjectHome(p);
+        if (seq === renderSeq) $app.innerHTML = html;
+        return;
+      }
       if (!api.user()) {
-        $app.innerHTML = viewLogin(p);
+        $app.innerHTML = viewLogin(p, parts[2]);
         bindLogin();
         return;
       }
       $app.innerHTML = loading('正在讀取你的學習紀錄…');
-      const html = await viewDashboard(p, parts[2] || 'overview', parts[3]);
+      const html = await viewDashboard(p, parts[2], parts[3]);
       if (seq === renderSeq) { $app.innerHTML = html; }
     } catch (e) {
       console.error(e);
@@ -608,6 +706,8 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (act === 'logout') { await doLogout(); }
     else if (act === 'retry-phone') { render(); }
+    else if (act === 'region') { landingRegion = el.dataset.r; const y = window.scrollY; await render(); window.scrollTo(0, y); }
+    else if (act === 'scroll') { ev.preventDefault(); document.getElementById(el.dataset.target)?.scrollIntoView({ behavior: 'smooth' }); }
     else if (act === 'reveal') { revealPI = !revealPI; render(); }
     else if (act === 'lesson') { location.hash = `#/p/${parts[1]}/videos/${encodeURIComponent(el.dataset.id)}`; }
     else if (act === 'back-videos') { location.hash = `#/p/${parts[1]}/videos`; }

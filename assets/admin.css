@@ -39,3 +39,5 @@
 .seg button { border: 0; background: none; min-height: 42px; padding: 0 18px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--ink-2); cursor: pointer; }
 .seg button.on { background: var(--purple-700); color: #fff; }
 @media (max-width: 719px) { .toolbar { flex-direction: column; align-items: stretch; } .seg { display: grid; grid-template-columns: 1fr 1fr; } }
+.stu-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
+.stu-btn:hover { background: var(--bg); }

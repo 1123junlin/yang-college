@@ -21,6 +21,7 @@ supabase/03_admin_snippets.sql 行政常用指令（加學員、登記出席、�
 supabase/04_checkin.sql       手機掃碼報到（執行一次）
 supabase/05_phone_login.sql   手機號碼登入（密碼＝身分證字號）＋輸入手機報到（執行一次）
 supabase/06_handouts.sql      電子講義（執行一次）
+supabase/07_public_info.sql   課程首頁公開資訊：課程表、最新消息（執行一次）
 CNAME                 自訂網域 yang-college.com
 ```
 
@@ -32,7 +33,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql` → 各按一次 Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -73,7 +74,7 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 ## 學員帳號
 
 - **帳號＝手機號碼、密碼＝身分證字號**（大小寫都可以），學員登入後可在「個人資料」自行改密碼
-- 新增學員：admin.html →「學員管理」，單筆輸入或從 Excel 複製貼上批次匯入
+- 新增學員：admin.html →「學員管理」，單筆輸入或從 Excel 複製貼上批次匯入；可用姓名／手機查詢學員、匯出 CSV
 - 身分證字號只以加密雜湊存在 Supabase，任何人（包含管理員）都看不到原文
 - 學員忘記密碼：在「學員管理」用同一支手機重新儲存一次並填身分證字號，就會重設回身分證字號
 - ⚠️ 身分證字號容易被他人得知，建議開課時提醒學員第一次登入後就改密碼

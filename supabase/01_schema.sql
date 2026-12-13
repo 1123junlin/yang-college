@@ -38,7 +38,7 @@ create table if not exists public.profiles (
 create table if not exists public.enrollments (
   user_id     uuid not null references public.profiles(id) on delete cascade,
   project_id  uuid not null references public.projects(id) on delete cascade,
-  student_no  text,                                -- 學號／梯次編號
+  student_no  text,                                -- （未使用）
   status      text not null default 'active' check (status in ('active','paused','completed')),
   enrolled_at date not null default current_date,
   primary key (user_id, project_id)
