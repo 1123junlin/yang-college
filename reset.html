@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4b3f8c">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>設定密碼｜學員學習平台</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <header class="topbar"><div class="wrap"><a class="brand" href="./"><span class="dot"></span><span id="siteName">學員學習平台</span></a></div></header>
+  <section class="hero"><div class="wrap"><span class="tag">帳號設定</span><h1>設定新密碼</h1><p>首次開通或忘記密碼，都在這裡設定。</p></div></section>
+  <div class="wrap lift">
+    <div class="card" style="max-width:480px;margin:0 auto">
+      <div id="state" class="msg msg-info">正在確認連結…</div>
+      <form class="form" id="pwForm" hidden novalidate style="margin-top:16px">
+        <div id="formMsg" role="alert"></div>
+        <div class="field"><label for="pw1">新密碼</label>
+          <input id="pw1" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="field"><label for="pw2">再輸入一次</label>
+          <input id="pw2" type="password" autocomplete="new-password" minlength="8" required></div>
+        <p class="hint" style="margin:0">至少 8 個字元，建議英文字母和數字混合。</p>
+        <button class="btn btn-primary btn-block" type="submit">儲存新密碼</button>
+      </form>
+    </div>
+  </div>
+  <script src="assets/vendor/supabase.js"></script>
+  <script src="assets/config.js"></script>
+  <script>
+  (async () => {
+    const C = window.APP_CONFIG;
+    document.getElementById('siteName').textContent = C.SITE_NAME;
+    const state = document.getElementById('state');
+    const form = document.getElementById('pwForm');
+    const msg = document.getElementById('formMsg');
+    const show = (cls, text) => { state.className = 'msg ' + cls; state.textContent = text; };
+
+    if (!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) {
+      show('msg-info', '示範模式：正式上線後，學員點開通信或重設密碼信的連結，會來到這一頁設定密碼。');
+      form.hidden = false;
+      form.addEventListener('submit', (e) => { e.preventDefault(); show('msg-ok', '示範模式：密碼不會真的被儲存。'); });
+      return;
+    }
+
+    const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { detectSessionInUrl: true, persistSession: true } });
+    // 等 supabase 從網址取出登入憑證
+    let session = null;
+    for (let i = 0; i < 10 && !session; i++) {
+      const { data } = await sb.auth.getSession();
+      session = data.session;
+      if (!session) await new Promise((r) => setTimeout(r, 300));
+    }
+    // 清掉網址上的憑證，避免被複製或留在瀏覽紀錄
+    history.replaceState(null, '', location.pathname);
+
+    if (!session) {
+      show('msg-err', '連結已失效或已使用過。請回到登入頁按「忘記密碼？」重新寄送。');
+      return;
+    }
+    show('msg-ok', `帳號：${session.user.email}`);
+    form.hidden = false;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = document.getElementById('pw1').value, b = document.getElementById('pw2').value;
+      msg.innerHTML = '';
+      if (a.length < 8) { msg.innerHTML = '<div class="msg msg-err">密碼至少需要 8 個字元。</div>'; return; }
+      if (a !== b) { msg.innerHTML = '<div class="msg msg-err">兩次輸入的密碼不一樣。</div>'; return; }
+      const btn = form.querySelector('button'); btn.disabled = true;
+      const { error } = await sb.auth.updateUser({ password: a });
+      if (error) {
+        msg.innerHTML = '<div class="msg msg-err">設定失敗，連結可能已過期，請重新申請。</div>';
+        btn.disabled = false; return;
+      }
+      await sb.auth.signOut();
+      form.hidden = true;
+      show('msg-ok', '密碼設定完成！請回到學習平台，用新密碼登入。');
+      const back = document.createElement('a');
+      back.className = 'btn btn-primary btn-block'; back.href = './'; back.textContent = '前往登入';
+      back.style.marginTop = '16px';
+      state.after(back);
+    });
+  })();
+  </script>
+</body>
+</html>

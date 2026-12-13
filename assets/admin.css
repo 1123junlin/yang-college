@@ -1,0 +1,36 @@
+.admin-badge { background: #fff; color: var(--purple-700); font-size: 13px; font-weight: 700; border-radius: 999px; padding: 2px 10px; margin-left: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 20px 0 12px; }
+.toolbar select, .form select { min-height: 48px; border: 1.5px solid #cfd0dc; border-radius: 12px; padding: 0 12px; font-size: 17px; background: #fff; }
+.sess-row { cursor: pointer; border: 0; width: 100%; text-align: left; font: inherit; }
+.sess-row.today { box-shadow: 0 0 0 3px var(--green), var(--shadow); }
+.sess-row .side .pill { white-space: nowrap; }
+.pill-open { background: #e5f4d0; color: #4b6b00; }
+.pill-today { background: var(--green); color: #1f2a00; }
+
+.console { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 8px; }
+@media (min-width: 900px) { .console { grid-template-columns: 1.1fr 1fr; } }
+.qr-box { text-align: center; }
+.qr-box .qr { width: min(100%, 360px); margin: 10px auto; background: #fff; padding: 8px; border-radius: 12px; }
+.qr-box .qr svg { width: 100%; height: auto; display: block; }
+.qr-closed { aspect-ratio: 1; width: min(100%, 360px); margin: 10px auto; border-radius: 12px; background: #f0f0f4; color: var(--ink-3); display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.count-big { font-size: 48px; font-weight: 800; color: var(--purple-700); line-height: 1.1; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.btn-red { background: #fff; color: #b42323; border: 2px solid #d94848; }
+
+.stu { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.stu:last-child { border-bottom: 0; }
+.stu .nm { font-weight: 700; }
+.stu .sub { color: var(--ink-3); font-size: 14px; }
+.stu .btn { min-height: 40px; padding: 0 14px; font-size: 15px; border-radius: 10px; }
+.stu-search { width: 100%; min-height: 46px; border: 1.5px solid #cfd0dc; border-radius: 12px; padding: 0 14px; font-size: 16px; margin-bottom: 6px; }
+
+/* 投影模式 */
+.projector { position: fixed; inset: 0; z-index: 100; background: var(--grad); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3vh 4vw; text-align: center; }
+.projector h2 { font-size: clamp(24px, 4vw, 48px); margin: 0 0 1vh; }
+.projector .p-sub { font-size: clamp(18px, 2.2vw, 28px); opacity: .9; }
+.projector .qr { background: #fff; border-radius: 2vh; padding: 1.5vh; width: min(62vh, 80vw); margin: 2.5vh 0; }
+.projector .qr svg { width: 100%; height: auto; display: block; }
+.projector .p-count { font-size: clamp(22px, 3vw, 40px); font-weight: 800; }
+.projector .p-count strong { color: var(--green); font-size: 1.4em; }
+.projector .p-close { position: absolute; top: 16px; right: 16px; }
+.projector .p-hint { font-size: clamp(16px, 1.8vw, 22px); opacity: .85; margin-top: 1vh; }
