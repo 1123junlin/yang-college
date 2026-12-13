@@ -38,7 +38,8 @@
       ['u4', '張雅婷', 'AITC-2026-007'], ['u5', '李承翰', 'AITC-2026-011'], ['u6', '黃詩涵', 'AITC-2026-013'],
       ['u7', '吳柏翰', 'AITC-2026-021'], ['u8', '劉家瑜', 'AITC-2026-024']
     ].map(([user_id, full_name, student_no], i) => ({ user_id, full_name, student_no, phone: '09' + String(11000000 + i * 1234567).padStart(8, '0') }));
-    students[0].full_name = '測試學員'; students[0].phone = '0911433360';
+    Object.assign(students[0], { full_name: '賴俊燐', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系' });
+    Object.assign(students[1], { full_name: '簡郡慧', phone: '12345678', email: '', school: '清華大學', department: '教育學系' });
     return {
       projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營' }],
       sessions: [
@@ -74,7 +75,7 @@
     async addSession(row) { const s = { id: 'n' + Date.now(), checkin_open_until: null, ...row }; demo.sessions.push(s); return s; },
     async students() { return demo.students; },
     async roster() {
-      return demo.students.map((x, i) => ({ ...x, email: i === 0 ? 'lthmadara@gmail.com' : '', school: i === 0 ? '國立高雄應用科技大學' : '示範大學', department: i === 0 ? '機械工程系' : '企業管理系', birthday: null, address: null, enrolled_at: '2026-09-01' }));
+      return demo.students.map((x) => ({ email: '', school: '示範大學', department: '企業管理系', ...x, birthday: null, address: null, enrolled_at: '2026-09-01' }));
     },
     async projectAttendance() {
       const out = [];

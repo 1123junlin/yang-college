@@ -31,9 +31,15 @@
       { id: 'p5', slug: 'etiquette', name: '兒童禮儀班', subtitle: '「教養」是孩子一生的資產', external_url: 'https://www.i-talent.com.tw/files/13-1005-4154.php', banner_url: 'assets/banners/etiquette.jpg', portal_enabled: false },
       { id: 'p6', slug: 'manager', name: '未來經理人培育計畫', subtitle: '打造自己 成為職場MVP', external_url: 'https://www.i-talent.com.tw/files/11-1005-375.php', banner_url: 'assets/banners/ipro.jpg', portal_enabled: false }
     ],
-    // 示範測試帳號：手機 0911433360／密碼 N125549242（假資料）
-    demoAccount: { phone: '0911433360', password: 'N125549242' },
-    profile: { full_name: '測試學員', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
+    // 示範測試帳號（假資料）
+    accounts: [
+      { phone: '0911433360', password: 'N125549242',
+        profile: { full_name: '賴俊燐', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
+        attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']] },
+      { phone: '12345678', password: '0000',
+        profile: { full_name: '簡郡慧', phone: '12345678', email: null, school: '清華大學', department: '教育學系', address: null, birthday: null },
+        attendance: [['s3', '現場'], ['s4', '現場']] }
+    ].map((a) => ({ ...a, attendance: a.attendance.map(([session_id, attended_via]) => ({ session_id, attended_via })) })),
     enrollment: { student_no: 'AITC-2026-018', status: 'active', enrolled_at: '2026-09-01' },
     sessions: [
       ['s1', '2026-11-15', '創意思考與提案技巧(上)', '吳佳臻 老師｜台灣青年社會服務推展協會講師', '台北', '實務演練'],
@@ -51,8 +57,6 @@
       ['s16', '2027-02-14', 'KPI目標管理實務(上)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練'],
       ['s17', '2027-02-14', 'KPI目標管理實務(下)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練']
     ].map(([id, session_date, title, lecturer, region, session_type]) => ({ id, session_date, title, lecturer, region, session_type })),
-    attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']]
-      .map(([session_id, attended_via]) => ({ session_id, attended_via })),
     announcements: [
       { id: 'a1', title: '【最新公告】AI新世代未來企業人才培訓營 2026年9月-2027年2月全台課程表', url: 'https://www.i-talent.com.tw/files/11-1005-374.php', published_on: '2026-07-10' },
       { id: 'a2', title: '【公告】11/15(日)台北課程異動訊息', url: 'https://www.i-talent.com.tw/files/11-1005-306.php', published_on: '2026-10-27' },
@@ -81,38 +85,41 @@
     user() { return this._user; },
     async projects() { return demoData.projects; },
     async project(slug) { return demoData.projects.find((p) => p.slug === slug) || null; },
+    _acct(phone) { return demoData.accounts.find((a) => a.phone === (phone || this._user?.phone)); },
+    hasAccount(phone) { return !!demoData.accounts.find((a) => a.phone === phone); },
     async signIn(phone, pw) {
       await sleep(400);
-      const a = demoData.demoAccount;
-      if (phone !== a.phone || normPw(pw) !== a.password) throw new Error('Invalid login credentials');
+      const a = this._acct(phone);
+      if (!a || normPw(pw) !== a.password) throw new Error('Invalid login credentials');
       this._user = { id: 'demo', phone };
       try { sessionStorage.setItem('demo_user', JSON.stringify(this._user)); } catch {}
     },
     async signOut() { this._user = null; try { sessionStorage.removeItem('demo_user'); } catch {} },
-    async changePassword(pw) { await sleep(400); demoData.demoAccount.password = normPw(pw); },
-    async profile() { return demoData.profile; },
+    async changePassword(pw) { await sleep(400); this._acct().password = normPw(pw); },
+    async profile() { return this._acct().profile; },
     async enrollment(p) { return p.slug === 'aitc' ? demoData.enrollment : null; },
     async sessions() { return demoData.sessions; },
     async publicSessions() { return demoData.sessions; },
     async announcements() { return demoData.announcements; },
-    async attendance() { return demoData.attendance; },
+    async attendance() { return this._acct().attendance; },
     async certificates() { return demoData.certificates; },
     async certUrl() { return null; },
     async handouts() { return demoData.handouts; },
     async handoutUrl() { return null; },
     async lessons() { return demoData.lessons; },
-    async checkIn(sid) {
+    async checkIn(sid, _token, phone) {
       await sleep(500);
-      const sess = demoData.sessions.find((x) => x.id === sid) || demoData.sessions[9];
-      const already = demoData.attendance.some((a) => a.session_id === sess.id);
-      if (!already) demoData.attendance.push({ session_id: sess.id, attended_via: '現場' });
-      return { status: already ? 'already' : 'ok', project_slug: 'aitc', full_name: demoData.profile.full_name, title: sess.title, session_date: sess.session_date, checked_at: new Date().toISOString(), total: demoData.attendance.length };
+      const acct = this._acct(phone);
+      const sess = demoData.sessions.find((x) => x.id === sid) || demoData.sessions[6];
+      const already = acct.attendance.some((a) => a.session_id === sess.id);
+      if (!already) acct.attendance.push({ session_id: sess.id, attended_via: '現場' });
+      return { status: already ? 'already' : 'ok', project_slug: 'aitc', full_name: acct.profile.full_name, title: sess.title, session_date: sess.session_date, checked_at: new Date().toISOString(), total: acct.attendance.length };
     },
     async checkInByPhone(sid, token, phone) {
-      await sleep(500);
-      if (phone !== demoData.demoAccount.phone) throw new Error('PHONE_NOT_FOUND');
-      const r = await this.checkIn(sid);
-      return { ...r, full_name: '測○學員' };
+      if (!this.hasAccount(phone)) { await sleep(500); throw new Error('PHONE_NOT_FOUND'); }
+      const r = await this.checkIn(sid, token, phone);
+      const n = r.full_name;
+      return { ...r, full_name: n.length > 2 ? n[0] + '○'.repeat(n.length - 2) + n.slice(-1) : n[0] + '○' };
     }
   };
 
@@ -289,7 +296,7 @@
             <input id="pw" name="pw" type="password" autocomplete="current-password" autocapitalize="characters" placeholder="例如 A123456789" required></div>
           <button class="btn btn-primary btn-block" type="submit">登入</button>
           <a class="link-btn" href="${p.slug ? `#/p/${encodeURIComponent(p.slug)}` : '#/'}">← 回到課程首頁</a>
-          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：手機 0911433360、密碼 N125549242</p>' : ''}
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：<br>0911433360／N125549242（賴俊燐）<br>12345678／0000（簡郡慧）</p>' : ''}
           <p class="hint" style="margin:0">忘記密碼或還沒開通帳號，請聯絡客服：${esc(C.ORG.email)}</p>
         </form>
       </div></div>`);
@@ -304,7 +311,7 @@
       const phone = normPhone(form.phone.value);
       const pw = form.pw.value.trim();
       msg.innerHTML = '';
-      if (!isPhone(phone)) { msg.innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
+      if (!isPhone(phone) && !(DEMO && api.hasAccount(phone))) { msg.innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
       if (!pw) { msg.innerHTML = '<div class="msg msg-err">請輸入密碼。</div>'; return; }
       btn.disabled = true;
       try {
@@ -643,7 +650,7 @@
           <div id="ciMsg" role="alert"></div>
           ${phoneField()}
           <button class="btn btn-green btn-block" type="submit" style="font-size:19px">報到</button>
-          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試手機：0911433360</p>' : ''}
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試手機：0911433360 或 12345678</p>' : ''}
           <p class="hint" style="margin:0">報到後想查堂數、看線上課程，請到學員專區登入（帳號手機號碼、密碼身分證字號）。</p>
         </form>
       </div></div>`);
@@ -654,7 +661,7 @@
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const ph = normPhone(f.phone.value);
-      if (!isPhone(ph)) { document.getElementById('ciMsg').innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
+      if (!isPhone(ph) && !(DEMO && api.hasAccount(ph))) { document.getElementById('ciMsg').innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
       pendingPhone = ph;
       render();
     });
