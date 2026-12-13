@@ -19,6 +19,8 @@ supabase/01_schema.sql        資料表＋權限（執行一次）
 supabase/02_seed_projects.sql 入口頁的專案清單
 supabase/03_admin_snippets.sql 行政常用指令（加學員、登記出席、發證書…）
 supabase/04_checkin.sql       手機掃碼報到（執行一次）
+supabase/05_phone_login.sql   手機號碼登入（密碼＝身分證字號）＋輸入手機報到（執行一次）
+supabase/06_handouts.sql      電子講義（執行一次）
 CNAME                 自訂網域 yang-college.com
 ```
 
@@ -30,7 +32,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `supabase/02_seed_projects.sql`、`supabase/04_checkin.sql` → Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -64,9 +66,17 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 
 ## 四、開通第一個管理員（你自己）
 
-1. Supabase → Authentication → Users → **Invite user**，輸入你的 Email
-2. 收信點連結 → 進到 reset.html 設定密碼
-3. SQL Editor 執行 `03_admin_snippets.sql` 的第 ① 段（把 email 換成你的）
+1. Supabase → Authentication → Users → **Add user** → Create new user，輸入你的 Email 和密碼，勾選 Auto Confirm
+2. SQL Editor 執行 `03_admin_snippets.sql` 的第 ① 段（把 email 換成你的）
+3. 用這組 Email／密碼登入 admin.html
+
+## 學員帳號
+
+- **帳號＝手機號碼、密碼＝身分證字號**（大小寫都可以），學員登入後可在「個人資料」自行改密碼
+- 新增學員：admin.html →「學員管理」，單筆輸入或從 Excel 複製貼上批次匯入
+- 身分證字號只以加密雜湊存在 Supabase，任何人（包含管理員）都看不到原文
+- 學員忘記密碼：在「學員管理」用同一支手機重新儲存一次並填身分證字號，就會重設回身分證字號
+- ⚠️ 身分證字號容易被他人得知，建議開課時提醒學員第一次登入後就改密碼
 
 ## 五、實體課手機報到
 
@@ -80,10 +90,8 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 
 **學員**
 1. 打開手機相機掃 QR Code
-2. 沒登入過的話先登入，登入後自動完成報到
+2. 輸入手機號碼 → 按「報到」（已登入的學員會直接完成，不用輸入）
 3. 看到綠色「報到成功」＋即時跳動的時鐘，就完成了
-
-> 建議開課前通知學員「先登入一次」，現場掃碼就會一秒完成。
 
 **防代簽**
 - QR Code 每 20 秒自動更換，舊的 2 分鐘後失效，拍照傳給沒到的人很快就不能用
@@ -99,7 +107,8 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 | 新增課程場次 | admin.html 下方「新增場次」，或執行 ④ |
 | 登記出席 | 實體課用掃碼報到；直播課或補登可在 admin.html 按「手動報到」，大量補登用 ⑤ |
 | 發證書 | Storage → certificates → 建立「學員 user id」資料夾 → 上傳 PDF → 執行 ⑥ |
-| 上架影片 | 執行 ⑦，或在 Table Editor → lessons 新增 |
+| 上架影片 | admin.html →「線上課程」貼上影片網址 |
+| 上傳講義 | admin.html →「電子講義」選 PDF 上傳（可一次多份） |
 | 結業堂數 | Table Editor → projects → aitc 那一列的 `required_sessions` 填數字 |
 
 學員很多時，可以在 Table Editor 用 **Import data from CSV** 一次匯入。
@@ -122,7 +131,7 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 - [ ] 用兩個測試學員帳號互相確認：A 登入看不到 B 的資料
 - [ ] 管理員帳號開啟 MFA（Authentication → MFA）
 - [ ] 隱私權政策有寫明個資的蒐集目的、利用期間與聯絡窗口（個資法第 8 條告知義務）
-- [ ] 影片如果用 YouTube「不公開」：知道網址的人還是能看。需要更嚴格的話，改用 Vimeo（可限制只能在 yang-college.com 播放）
+- [ ] 影片：YouTube 內嵌播放器上的標題和 YouTube 標誌一定可以點回 YouTube（YouTube 規定不能遮蓋）。要完全不能跳出，請改用 Bunny Stream 或 Vimeo 付費版，後台貼網址的方式不變
 
 ## 之後可以加的功能
 

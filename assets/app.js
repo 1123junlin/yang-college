@@ -9,6 +9,16 @@
 
   const $app = document.getElementById('app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const normPhone = (v) => {
+    let d = String(v || '').replace(/\D/g, '');
+    if (/^8869\d{8}$/.test(d)) d = '0' + d.slice(3);
+    if (/^9\d{8}$/.test(d)) d = '0' + d;
+    return d;
+  };
+  const isPhone = (v) => /^09\d{8}$/.test(v);
+  // 看起來像身分證字號的密碼一律轉大寫，避免大小寫打錯登不進去
+  const normPw = (v) => { const t = String(v || '').trim(); return /^[a-z][0-9a-d]\d{8}$/i.test(t) ? t.toUpperCase() : t; };
+  const loginEmail = (phone) => `${phone}@${C.LOGIN_EMAIL_DOMAIN || 'student.yang-college.com'}`;
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
   // ============ 示範資料（沒填 Supabase 設定時使用）============
@@ -21,7 +31,9 @@
       { id: 'p5', slug: 'etiquette', name: '兒童禮儀班', subtitle: '「教養」是孩子一生的資產', external_url: 'https://www.i-talent.com.tw/files/13-1005-4154.php', banner_url: 'assets/banners/etiquette.jpg', portal_enabled: false },
       { id: 'p6', slug: 'manager', name: '未來經理人培育計畫', subtitle: '打造自己 成為職場MVP', external_url: 'https://www.i-talent.com.tw/files/11-1005-375.php', banner_url: 'assets/banners/ipro.jpg', portal_enabled: false }
     ],
-    profile: { full_name: '王小明', phone: '0912345678', department: '資訊管理系', address: '台北市大安區復興南路一段100號5樓', birthday: '2004-05-20' },
+    // 示範測試帳號：手機 0911433360／密碼 N125549242（假資料）
+    demoAccount: { phone: '0911433360', password: 'N125549242' },
+    profile: { full_name: '測試學員', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
     enrollment: { student_no: 'AITC-2026-018', status: 'active', enrolled_at: '2026-09-01' },
     sessions: [
       ['s1', '2026-09-13', '開訓典禮與職場競爭力導論', '楊智為 老師', '台北', '大師講座'],
@@ -44,10 +56,14 @@
     certificates: [
       { id: 'c1', title: '2026 秋季 AI學習與應用實務 研修證書', issued_on: '2026-10-20', file_path: 'demo/c1.pdf' }
     ],
+    handouts: [
+      { id: 'h1', title: '20歲的人生不能30才開始', lecturer: '', file_path: 'demo/h1.pdf', file_size: 2183934 },
+      { id: 'h2', title: '跟誰都聊得來－從句點王到哈拉王（上下）', lecturer: '李勝隆 老師', file_path: 'demo/h2.pdf', file_size: 1732461 },
+      { id: 'h3', title: '目標管理學－從個人到企業一定要做的KPI', lecturer: '吳思慧 講師', file_path: 'demo/h3.pdf', file_size: 2202063 }
+    ],
     lessons: [
-      { id: 'l1', title: 'AI學習與應用實務(上)', description: '鍾婷 老師｜直播課重播', video_url: '', duration_min: 90 },
-      { id: 'l2', title: 'AI學習與應用實務(下)', description: '鍾婷 老師｜直播課重播', video_url: '', duration_min: 85 },
-      { id: 'l3', title: '愛情社會學(上)', description: '孫中興 老師｜大師講座精華', video_url: '', duration_min: 60 }
+      { id: 'l1', title: '楊智為老師專訪1－大學要參加社團嗎？', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=PJ9jCZRNnuE', duration_min: null },
+      { id: 'l2', title: '高中生分科考前不焦慮，按照這三個步驟，讓你拿高分', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=QRWUxuf8dGo', duration_min: null }
     ]
   };
 
@@ -60,20 +76,23 @@
     user() { return this._user; },
     async projects() { return demoData.projects; },
     async project(slug) { return demoData.projects.find((p) => p.slug === slug) || null; },
-    async signIn(email, pw) {
+    async signIn(phone, pw) {
       await sleep(400);
-      if (!email || !pw) throw new Error('請輸入 Email 與密碼');
-      this._user = { id: 'demo', email };
+      const a = demoData.demoAccount;
+      if (phone !== a.phone || normPw(pw) !== a.password) throw new Error('Invalid login credentials');
+      this._user = { id: 'demo', phone };
       try { sessionStorage.setItem('demo_user', JSON.stringify(this._user)); } catch {}
     },
     async signOut() { this._user = null; try { sessionStorage.removeItem('demo_user'); } catch {} },
-    async resetPassword() { await sleep(400); },
+    async changePassword(pw) { await sleep(400); demoData.demoAccount.password = normPw(pw); },
     async profile() { return demoData.profile; },
     async enrollment(p) { return p.slug === 'aitc' ? demoData.enrollment : null; },
     async sessions() { return demoData.sessions; },
     async attendance() { return demoData.attendance; },
     async certificates() { return demoData.certificates; },
     async certUrl() { return null; },
+    async handouts() { return demoData.handouts; },
+    async handoutUrl() { return null; },
     async lessons() { return demoData.lessons; },
     async checkIn(sid) {
       await sleep(500);
@@ -81,6 +100,12 @@
       const already = demoData.attendance.some((a) => a.session_id === sess.id);
       if (!already) demoData.attendance.push({ session_id: sess.id, attended_via: '現場' });
       return { status: already ? 'already' : 'ok', project_slug: 'aitc', full_name: demoData.profile.full_name, title: sess.title, session_date: sess.session_date, checked_at: new Date().toISOString(), total: demoData.attendance.length };
+    },
+    async checkInByPhone(sid, token, phone) {
+      await sleep(500);
+      if (phone !== demoData.demoAccount.phone) throw new Error('PHONE_NOT_FOUND');
+      const r = await this.checkIn(sid);
+      return { ...r, full_name: '測○學員' };
     }
   };
 
@@ -101,16 +126,16 @@
     user() { return this._user; },
     async projects() { return must(await sb.from('projects').select(PROJECT_COLS).eq('is_active', true).order('sort_order')); },
     async project(slug) { return must(await sb.from('projects').select(PROJECT_COLS).eq('slug', slug).maybeSingle()); },
-    async signIn(email, password) {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
+    async signIn(phone, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: loginEmail(phone), password: normPw(password) });
       if (error) throw error;
     },
     async signOut() { await sb.auth.signOut(); },
-    async resetPassword(email) {
-      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL('reset.html', location.href).href });
+    async changePassword(pw) {
+      const { error } = await sb.auth.updateUser({ password: normPw(pw) });
       if (error) throw error;
     },
-    async profile() { return must(await sb.from('profiles').select('full_name,phone,department,address,birthday').eq('id', this._user.id).single()); },
+    async profile() { return must(await sb.from('profiles').select('full_name,phone,email,school,department,address,birthday').eq('id', this._user.id).single()); },
     async enrollment(p) { return must(await sb.from('enrollments').select('student_no,status,enrolled_at').eq('project_id', p.id).eq('user_id', this._user.id).maybeSingle()); },
     async sessions(p) { return must(await sb.from('class_sessions').select('id,session_date,title,lecturer,region,session_type').eq('project_id', p.id).order('session_date')); },
     async attendance(p) {
@@ -123,8 +148,15 @@
       if (error) throw error;
       return data.signedUrl;
     },
+    async handouts(p) { return must(await sb.from('handouts').select('id,title,lecturer,file_path,file_size').eq('project_id', p.id).eq('is_published', true).order('sort_order').order('created_at', { ascending: false })); },
+    async handoutUrl(path, title) {
+      const { data, error } = await sb.storage.from('handouts').createSignedUrl(path, 300, { download: `${title}.pdf` });
+      if (error) throw error;
+      return data.signedUrl;
+    },
     async lessons(p) { return must(await sb.from('lessons').select('id,title,description,video_url,duration_min').eq('project_id', p.id).eq('is_published', true).order('sort_order')); },
-    async checkIn(sid, token) { return must(await sb.rpc('check_in', { p_session: sid, p_token: token })); }
+    async checkIn(sid, token) { return must(await sb.rpc('check_in', { p_session: sid, p_token: token })); },
+    async checkInByPhone(sid, token, phone) { return must(await sb.rpc('check_in_by_phone', { p_session: sid, p_token: token, p_phone: phone })); }
   };
 
   const api = DEMO ? demoApi : realApi;
@@ -138,11 +170,14 @@
   }
   const maskPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 7 ? `${d.slice(0, 4)}-***-${d.slice(-3)}` : (p ? '***' : '—'); };
   const maskAddr = (a) => (a ? `${String(a).slice(0, 6)}＊＊＊＊` : '—');
+  const maskEmail = (e) => { const [u, dmn] = String(e || '').split('@'); return dmn ? `${u.slice(0, 2)}＊＊＊@${dmn}` : '—'; };
   const maskBirth = (b) => (b ? `${String(b).slice(0, 4)}-＊＊-＊＊` : '—');
   const dateParts = (s) => { const [y, m, d] = String(s).split('-'); return { y, m: Number(m), d: Number(d) }; };
   const errText = (e) => {
     const m = String(e?.message || e || '');
-    if (/Invalid login credentials/i.test(m)) return 'Email 或密碼錯誤，請再試一次。';
+    if (/Invalid login credentials/i.test(m)) return '手機號碼或密碼錯誤，請再試一次。';
+    if (/PHONE_NOT_FOUND/.test(m)) return '查不到這個手機號碼的學員資料，請確認號碼，或向現場工作人員確認。';
+    if (/Password should be|weak/i.test(m)) return '新密碼太簡單，請至少 8 個字元。';
     if (/Email not confirmed/i.test(m)) return '此帳號尚未完成 Email 驗證，請先到信箱點擊驗證連結。';
     if (/rate limit|too many/i.test(m)) return '嘗試次數太多，請稍候幾分鐘再試。';
     if (/Failed to fetch|NetworkError/i.test(m)) return '網路連線異常，請確認網路後再試。';
@@ -152,6 +187,7 @@
     if (/SESSION_NOT_FOUND/.test(m)) return '找不到這堂課，請重新掃描 QR Code。';
     return '發生錯誤，請稍後再試，或聯絡客服。';
   };
+  // 影片內嵌：支援 YouTube、Vimeo、Bunny Stream
   function videoEmbed(url) {
     try {
       const u = new URL(url);
@@ -159,9 +195,15 @@
       let id = null;
       if (/(^|\.)youtube\.com$/.test(u.hostname)) id = u.searchParams.get('v') || (u.pathname.match(/\/(embed|shorts|live)\/([\w-]{6,})/) || [])[2];
       if (u.hostname === 'youtu.be') id = u.pathname.slice(1);
-      if (id && /^[\w-]{6,}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
-      const vm = u.hostname.endsWith('vimeo.com') && u.pathname.match(/\/(\d+)(?:\/(\w+))?/);
-      if (vm) return `https://player.vimeo.com/video/${vm[1]}${vm[2] ? `?h=${vm[2]}` : ''}`;
+      if (id && /^[\w-]{6,}$/.test(id)) {
+        // rel=0：結束後只推薦同頻道影片；iv_load_policy=3：關閉資訊卡；playsinline：iPhone 不強制跳全螢幕
+        const q = new URLSearchParams({ rel: '0', iv_load_policy: '3', playsinline: '1', modestbranding: '1', origin: location.origin.startsWith('http') ? location.origin : '' });
+        if (!q.get('origin')) q.delete('origin');
+        return { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${id}?${q}` };
+      }
+      const vm = u.hostname.endsWith('vimeo.com') && u.pathname.match(/\/(?:video\/)?(\d+)(?:\/(\w+))?/);
+      if (vm) return { kind: 'vimeo', src: `https://player.vimeo.com/video/${vm[1]}?${vm[2] ? `h=${vm[2]}&` : ''}title=0&byline=0&portrait=0&dnt=1` };
+      if (u.hostname === 'iframe.mediadelivery.net' || u.hostname === 'player.mediadelivery.net') return { kind: 'bunny', src: u.href };
     } catch {}
     return null;
   }
@@ -217,8 +259,10 @@
   }
 
   // ============ 登入頁 ============
-  function viewLogin(p, mode = 'login', notice = '') {
-    const isReset = mode === 'reset';
+  const phoneField = (label = '手機號碼') => `<div class="field"><label for="phone">${label}</label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="09xxxxxxxx" maxlength="13" required></div>`;
+
+  function viewLogin(p) {
     return shell(`
       <section class="hero"><div class="wrap">
         <span class="tag">學員登入</span>
@@ -226,45 +270,37 @@
         ${p.subtitle ? `<p>${esc(p.subtitle)}</p>` : ''}
       </div></section>
       <div class="wrap lift"><div class="card" style="max-width:480px;margin:0 auto">
-        <h2 style="margin:0 0 6px;font-size:22px">${isReset ? '忘記密碼' : '登入學員專區'}</h2>
-        <p class="hint" style="margin:0 0 18px">${isReset ? '輸入報名時的 Email，我們會寄出重設密碼的連結。' : '請使用報名時登記的 Email 登入。'}</p>
+        <h2 style="margin:0 0 6px;font-size:22px">登入學員專區</h2>
+        <p class="hint" style="margin:0 0 18px">帳號是報名時登記的手機號碼，密碼是身分證字號（如果改過，請用新密碼）。</p>
         <form class="form" id="authForm" novalidate>
-          ${notice}
           <div id="formMsg" role="alert"></div>
-          <div class="field"><label for="email">Email</label>
-            <input id="email" name="email" type="email" autocomplete="username" inputmode="email" required></div>
-          ${isReset ? '' : `<div class="field"><label for="pw">密碼</label>
-            <input id="pw" name="pw" type="password" autocomplete="current-password" required></div>`}
-          <button class="btn btn-primary btn-block" type="submit">${isReset ? '寄送重設連結' : '登入'}</button>
-          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-            <button type="button" class="link-btn" data-act="${isReset ? 'mode-login' : 'mode-reset'}">${isReset ? '← 回到登入' : '忘記密碼？'}</button>
-            <a class="link-btn" href="#/">回到專案列表</a>
-          </div>
-          ${DEMO && !isReset ? '<p class="msg msg-info" style="margin:0">示範模式：輸入任意 Email 和密碼即可登入。</p>' : ''}
-          <p class="hint" style="margin:0">還沒有帳號？帳號由主辦單位統一開通，請聯絡客服。</p>
+          ${phoneField('帳號（手機號碼）')}
+          <div class="field"><label for="pw">密碼（身分證字號）</label>
+            <input id="pw" name="pw" type="password" autocomplete="current-password" autocapitalize="characters" placeholder="例如 A123456789" required></div>
+          <button class="btn btn-primary btn-block" type="submit">登入</button>
+          <a class="link-btn" href="#/">回到專案列表</a>
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：手機 0911433360、密碼 N125549242</p>' : ''}
+          <p class="hint" style="margin:0">忘記密碼或還沒開通帳號，請聯絡客服：${esc(C.ORG.email)}</p>
         </form>
       </div></div>`);
   }
 
-  function bindLogin(p, mode) {
+  function bindLogin() {
     const form = document.getElementById('authForm');
     const msg = document.getElementById('formMsg');
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = form.querySelector('button[type=submit]');
-      const email = form.email.value.trim();
+      const phone = normPhone(form.phone.value);
+      const pw = form.pw.value.trim();
       msg.innerHTML = '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.innerHTML = '<div class="msg msg-err">請輸入正確的 Email。</div>'; return; }
+      if (!isPhone(phone)) { msg.innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
+      if (!pw) { msg.innerHTML = '<div class="msg msg-err">請輸入密碼。</div>'; return; }
       btn.disabled = true;
       try {
-        if (mode === 'reset') {
-          await api.resetPassword(email);
-          msg.innerHTML = '<div class="msg msg-ok">如果這個 Email 有註冊，重設密碼信已寄出，請到信箱收信（也請看一下垃圾信件匣）。</div>';
-        } else {
-          await api.signIn(email, form.pw.value);
-          await render();
-          return;
-        }
+        await api.signIn(phone, pw);
+        await render();
+        return;
       } catch (e) {
         msg.innerHTML = `<div class="msg msg-err">${esc(errText(e))}</div>`;
       }
@@ -273,7 +309,7 @@
   }
 
   // ============ 學員專區 ============
-  const TABS = [['overview', '總覽'], ['classes', '上課紀錄'], ['certs', '證書'], ['videos', '線上課程'], ['profile', '個人資料']];
+  const TABS = [['overview', '總覽'], ['classes', '上課紀錄'], ['handouts', '電子講義'], ['videos', '線上課程'], ['certs', '證書'], ['profile', '個人資料']];
   let cache = null; // { slug, data }
   let revealPI = false;
 
@@ -282,8 +318,8 @@
     const [profile, enrollment] = await Promise.all([api.profile(), api.enrollment(p)]);
     let data = { profile, enrollment };
     if (enrollment) {
-      const [sessions, attendance, certificates, lessons] = await Promise.all([api.sessions(p), api.attendance(p), api.certificates(p), api.lessons(p)]);
-      data = { ...data, sessions, attendance, certificates, lessons };
+      const [sessions, attendance, certificates, lessons, handouts] = await Promise.all([api.sessions(p), api.attendance(p), api.certificates(p), api.lessons(p), api.handouts(p)]);
+      data = { ...data, sessions, attendance, certificates, lessons, handouts };
     }
     cache = { slug: p.slug, uid: api.user().id, data };
     return data;
@@ -338,14 +374,28 @@
       </div>`).join('')}</div>`;
   }
 
+  const fmtSize = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`) : '');
+  function tabHandouts(d) {
+    if (!d.handouts.length) return '<h2 class="section-title">電子講義</h2><div class="empty">目前還沒有上架的講義</div>';
+    return `<h2 class="section-title">電子講義（${d.handouts.length} 份）</h2><div class="list">
+      ${d.handouts.map((h) => `<div class="row handout">
+        <div class="pdf-icon" aria-hidden="true">PDF</div>
+        <div class="body"><div class="title">${esc(h.title)}</div>
+          <div class="meta">${h.lecturer ? `<span>${esc(h.lecturer)}</span>` : ''}${h.file_size ? `<span>${fmtSize(h.file_size)}</span>` : ''}</div>
+          <button class="btn btn-green btn-block" style="margin-top:10px;min-height:46px" data-act="handout" data-path="${esc(h.file_path)}" data-title="${esc(h.title)}">下載講義</button>
+        </div>
+      </div>`).join('')}</div>
+      <p class="hint" style="margin-top:14px">講義僅供本課程學員個人學習使用，請勿轉傳或公開分享。</p>`;
+  }
+
   function tabVideos(d, lessonId) {
     if (lessonId) {
       const l = d.lessons.find((x) => x.id === lessonId);
       if (l) {
-        const src = videoEmbed(l.video_url);
+        const v = videoEmbed(l.video_url);
         return `<button class="link-btn" data-act="back-videos">← 回到課程列表</button>
           <div class="card" style="margin-top:8px">
-            ${src ? `<iframe class="player" src="${esc(src)}" title="${esc(l.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+            ${v ? `<iframe class="player" src="${esc(v.src)}" title="${esc(l.title)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
               : `<div class="player-ph">${DEMO ? '示範模式：正式上線後，影片會在這裡播放' : '影片暫時無法播放，請聯絡客服'}</div>`}
             <h2 style="margin:16px 0 4px;font-size:22px">${esc(l.title)}</h2>
             <div class="hint">${esc(l.description || '')}${l.duration_min ? `｜約 ${l.duration_min} 分鐘` : ''}</div>
@@ -368,6 +418,8 @@
       ['姓名', pr.full_name || '—'],
       ['學號', d.enrollment?.student_no || '—'],
       ['手機', r ? (pr.phone || '—') : maskPhone(pr.phone)],
+      ['Email', r ? (pr.email || '—') : maskEmail(pr.email)],
+      ['學校', pr.school || '—'],
       ['科系', pr.department || '—'],
       ['生日', r ? (pr.birthday || '—') : maskBirth(pr.birthday)],
       ['地址', r ? (pr.address || '—') : maskAddr(pr.address)]
@@ -376,7 +428,15 @@
       <div class="card"><div class="kv">${items.map(([k, v]) => `<div class="item"><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
         <button class="btn btn-line btn-block" style="margin-top:14px" data-act="reveal">${r ? '隱藏完整資料' : '顯示完整資料'}</button>
       </div>
-      <p class="hint" style="margin-top:14px">為保護個資，手機、生日、地址預設遮蔽顯示。資料需要修改，請聯絡客服（${esc(C.ORG.email)}）。</p>`;
+      <p class="hint" style="margin-top:14px">為保護個資，手機、Email、生日、地址預設遮蔽顯示。資料需要修改，請聯絡客服（${esc(C.ORG.email)}）。</p>
+      <h2 class="section-title">修改密碼</h2>
+      <form class="card form" id="pwForm" novalidate>
+        <p class="hint" style="margin:0">預設密碼是身分證字號，建議改成只有你知道的密碼。</p>
+        <div id="pwMsg" role="alert"></div>
+        <div class="field"><label for="npw1">新密碼</label><input id="npw1" type="password" autocomplete="new-password" minlength="8"></div>
+        <div class="field"><label for="npw2">再輸入一次</label><input id="npw2" type="password" autocomplete="new-password" minlength="8"></div>
+        <button class="btn btn-primary btn-block" type="submit">儲存新密碼</button>
+      </form>`;
   }
 
   async function viewDashboard(p, tab, sub) {
@@ -396,6 +456,7 @@
       classes: () => tabClasses(d),
       certs: () => tabCerts(d),
       videos: () => tabVideos(d, sub),
+      handouts: () => tabHandouts(d),
       profile: () => tabProfile(d)
     }[tab]();
     return shell(`
@@ -454,15 +515,16 @@
     }
     const sid = parts[1], token = parts[2];
     if (!sid || !token) { location.replace('#/'); return; }
-    if (!api.user()) {
-      $app.innerHTML = viewLogin({ name: '課程報到', subtitle: '請先登入，登入後會自動完成報到' }, loginMode);
-      bindLogin(null, loginMode);
+    if (!api.user() && !pendingPhone) {
+      $app.innerHTML = viewPhoneCheckin();
+      bindPhoneCheckin();
       return;
     }
     $app.innerHTML = loading('正在幫你報到…');
-    const key = sid + '/' + token;
+    const phone = pendingPhone; pendingPhone = null;
+    const key = sid + '/' + token + '/' + (phone || 'me');
     try {
-      if (!checkinBusy || checkinBusy.key !== key) checkinBusy = { key, p: api.checkIn(sid, token) };
+      if (!checkinBusy || checkinBusy.key !== key) checkinBusy = { key, p: phone ? api.checkInByPhone(sid, token, phone) : api.checkIn(sid, token) };
       const r = await checkinBusy.p;
       if (seq !== renderSeq) return;
       lastCheckin = r; cache = null;
@@ -473,12 +535,40 @@
       $app.innerHTML = shell(`<div class="wrap" style="padding:28px 18px 40px">
         <div class="card checkin-card fail"><div class="big-check" aria-hidden="true">!</div>
           <h1>報到沒有成功</h1><p style="font-size:18px">${esc(errText(e))}</p></div>
+        ${phone ? `<button class="btn btn-primary btn-block" data-act="retry-phone" style="margin-bottom:10px">重新輸入手機號碼</button>` : ''}
         <a class="btn btn-line btn-block" href="#/">回到首頁</a></div>`, { user: api.user() });
     }
   }
 
+  let pendingPhone = null;
+  function viewPhoneCheckin() {
+    return shell(`
+      <section class="hero" style="padding-bottom:56px"><div class="wrap">
+        <span class="tag">課程報到</span><h1>現場報到</h1><p>輸入報名時登記的手機號碼就完成報到</p>
+      </div></section>
+      <div class="wrap lift"><div class="card" style="max-width:480px;margin:0 auto">
+        <form class="form" id="ciForm" novalidate>
+          <div id="ciMsg" role="alert"></div>
+          ${phoneField()}
+          <button class="btn btn-green btn-block" type="submit" style="font-size:19px">報到</button>
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試手機：0911433360</p>' : ''}
+          <p class="hint" style="margin:0">報到後想查堂數、看線上課程，請到學員專區登入（帳號手機號碼、密碼身分證字號）。</p>
+        </form>
+      </div></div>`);
+  }
+  function bindPhoneCheckin() {
+    const f = document.getElementById('ciForm');
+    f.phone.focus();
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ph = normPhone(f.phone.value);
+      if (!isPhone(ph)) { document.getElementById('ciMsg').innerHTML = '<div class="msg msg-err">請輸入正確的手機號碼（09 開頭共 10 碼）。</div>'; return; }
+      pendingPhone = ph;
+      render();
+    });
+  }
+
   // ============ 路由 ============
-  let loginMode = 'login';
   let renderSeq = 0;
 
   async function render() {
@@ -497,8 +587,8 @@
       if (!p || !p.portal_enabled) { location.hash = '#/'; return; }
       document.title = `${p.name}｜${C.SITE_NAME}`;
       if (!api.user()) {
-        $app.innerHTML = viewLogin(p, loginMode);
-        bindLogin(p, loginMode);
+        $app.innerHTML = viewLogin(p);
+        bindLogin();
         return;
       }
       $app.innerHTML = loading('正在讀取你的學習紀錄…');
@@ -517,10 +607,18 @@
     const act = el.dataset.act;
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (act === 'logout') { await doLogout(); }
-    else if (act === 'mode-reset' || act === 'mode-login') { loginMode = act === 'mode-reset' ? 'reset' : 'login'; render(); }
+    else if (act === 'retry-phone') { render(); }
     else if (act === 'reveal') { revealPI = !revealPI; render(); }
     else if (act === 'lesson') { location.hash = `#/p/${parts[1]}/videos/${encodeURIComponent(el.dataset.id)}`; }
     else if (act === 'back-videos') { location.hash = `#/p/${parts[1]}/videos`; }
+    else if (act === 'handout') {
+      el.disabled = true;
+      try {
+        const url = await api.handoutUrl(el.dataset.path, el.dataset.title);
+        if (url) location.href = url; else toast('示範模式：正式上線後，這裡會下載講義 PDF');
+      } catch (e) { toast(errText(e)); }
+      el.disabled = false;
+    }
     else if (act === 'cert') {
       el.disabled = true;
       try {
@@ -533,15 +631,27 @@
 
   async function doLogout(reason) {
     await api.signOut();
-    cache = null; revealPI = false; loginMode = 'login';
+    cache = null; revealPI = false;
     await render();
     if (reason) toast(reason);
   }
 
+  document.addEventListener('submit', async (ev) => {
+    if (ev.target.id !== 'pwForm') return;
+    ev.preventDefault();
+    const a = document.getElementById('npw1').value, b = document.getElementById('npw2').value;
+    const m = document.getElementById('pwMsg');
+    if (a.length < 8) { m.innerHTML = '<div class="msg msg-err">新密碼至少需要 8 個字元。</div>'; return; }
+    if (a !== b) { m.innerHTML = '<div class="msg msg-err">兩次輸入的密碼不一樣。</div>'; return; }
+    const btn = ev.target.querySelector('button'); btn.disabled = true;
+    try { await api.changePassword(a); ev.target.reset(); m.innerHTML = '<div class="msg msg-ok">密碼已更新，下次請用新密碼登入。</div>'; }
+    catch (e) { m.innerHTML = `<div class="msg msg-err">${esc(errText(e))}</div>`; }
+    btn.disabled = false;
+  });
+
   window.addEventListener('hashchange', () => {
     const p = location.hash.replace(/^#\/?/, '').split('/');
     if (p[2] !== 'profile') revealPI = false;
-    loginMode = 'login';
     render();
     window.scrollTo(0, 0);
   });

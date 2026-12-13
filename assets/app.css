@@ -137,6 +137,10 @@ button, input { font: inherit; }
 
 .empty { text-align: center; color: var(--ink-3); padding: 34px 16px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); }
 
+/* ---------- 電子講義 ---------- */
+.handout { align-items: flex-start; }
+.pdf-icon { flex: 0 0 auto; width: 52px; height: 64px; border-radius: 8px; background: #fdecec; color: #c0392b; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #f3c4c0; }
+
 /* ---------- 入口圖卡 ---------- */
 .portal-grid .project-card { padding: 0; overflow: hidden; border-top: 0; gap: 0; }
 .banner { display: block; background: #fff; border-bottom: 1px solid var(--line); }

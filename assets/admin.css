@@ -34,3 +34,8 @@
 .projector .p-count strong { color: var(--green); font-size: 1.4em; }
 .projector .p-close { position: absolute; top: 16px; right: 16px; }
 .projector .p-hint { font-size: clamp(16px, 1.8vw, 22px); opacity: .85; margin-top: 1vh; }
+
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #fff; border: 1.5px solid var(--line); border-radius: 24px; padding: 3px; }
+.seg button { border: 0; background: none; min-height: 42px; padding: 0 18px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.seg button.on { background: var(--purple-700); color: #fff; }
+@media (max-width: 719px) { .toolbar { flex-direction: column; align-items: stretch; } .seg { display: grid; grid-template-columns: 1fr 1fr; } }

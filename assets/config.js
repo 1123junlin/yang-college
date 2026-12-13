@@ -10,6 +10,9 @@ window.APP_CONFIG = {
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
 
+  // 手機號碼登入用的內部帳號網域（要和 supabase/05_phone_login.sql 的 _login_domain() 一致，不會寄信）
+  LOGIN_EMAIL_DOMAIN: 'student.yang-college.com',
+
   // 閒置多久自動登出（分鐘）
   IDLE_MINUTES: 30,
 

@@ -23,6 +23,10 @@
     if (/Invalid login credentials/i.test(m)) return 'Email 或密碼錯誤。';
     if (/FORBIDDEN|permission denied|row-level security/i.test(m)) return '這個帳號沒有管理權限。';
     if (/Failed to fetch|NetworkError/i.test(m)) return '網路連線異常，請確認網路後再試。';
+    if (/BAD_PHONE/.test(m)) return '手機號碼格式不對（09 開頭共 10 碼）';
+    if (/BAD_NATIONAL_ID/.test(m)) return '身分證字號格式不對';
+    if (/NATIONAL_ID_REQUIRED/.test(m)) return '新學員必須填身分證字號（當作初始密碼）';
+    if (/NAME_REQUIRED/.test(m)) return '姓名必填';
     return '發生錯誤：' + m;
   };
 
@@ -33,7 +37,8 @@
       ['u1', '王小明', 'AITC-2026-018'], ['u2', '林怡君', 'AITC-2026-002'], ['u3', '陳冠宇', 'AITC-2026-005'],
       ['u4', '張雅婷', 'AITC-2026-007'], ['u5', '李承翰', 'AITC-2026-011'], ['u6', '黃詩涵', 'AITC-2026-013'],
       ['u7', '吳柏翰', 'AITC-2026-021'], ['u8', '劉家瑜', 'AITC-2026-024']
-    ].map(([user_id, full_name, student_no]) => ({ user_id, full_name, student_no }));
+    ].map(([user_id, full_name, student_no], i) => ({ user_id, full_name, student_no, phone: '09' + String(11000000 + i * 1234567).padStart(8, '0') }));
+    students[0].full_name = '測試學員'; students[0].phone = '0911433360';
     return {
       projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營' }],
       sessions: [
@@ -43,6 +48,15 @@
         { id: 's12', project_id: 'p1', session_date: '2027-01-10', start_time: '09:30', title: '台上表達實務技巧(上)', lecturer: '王東明 老師', region: '台北', session_type: '實務演練', checkin_open_until: null }
       ],
       students,
+      handouts: [
+        { id: 'h1', project_id: 'p1', title: '20歲的人生不能30才開始', lecturer: '', file_size: 2183934, is_published: true },
+        { id: 'h2', project_id: 'p1', title: '跟誰都聊得來－從句點王到哈拉王（上下）', lecturer: '李勝隆 老師', file_size: 1732461, is_published: true },
+        { id: 'h3', project_id: 'p1', title: '目標管理學－從個人到企業一定要做的KPI', lecturer: '吳思慧 講師', file_size: 2202063, is_published: true }
+      ],
+      lessons: [
+        { id: 'l1', project_id: 'p1', title: '楊智為老師專訪1－大學要參加社團嗎？', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=PJ9jCZRNnuE', is_published: true },
+        { id: 'l2', project_id: 'p1', title: '高中生分科考前不焦慮，按照這三個步驟，讓你拿高分', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=QRWUxuf8dGo', is_published: true }
+      ],
       attendance: { s10: [{ user_id: 'u2', attended_via: '現場', checked_at: new Date(Date.now() - 6e5).toISOString() }] }
     };
   })();
@@ -59,6 +73,22 @@
     async sessions(pid) { return demo.sessions.filter((s) => s.project_id === pid).sort((a, b) => b.session_date.localeCompare(a.session_date)); },
     async addSession(row) { const s = { id: 'n' + Date.now(), checkin_open_until: null, ...row }; demo.sessions.push(s); return s; },
     async students() { return demo.students; },
+    async handouts(pid) { return demo.handouts.filter((h) => h.project_id === pid); },
+    async lessons(pid) { return demo.lessons.filter((l) => l.project_id === pid); },
+    async addLesson(row) { demo.lessons.push({ id: 'l' + Date.now(), is_published: true, ...row }); },
+    async setLessonPublished(id, on) { demo.lessons.find((l) => l.id === id).is_published = on; },
+    async deleteLesson(id) { demo.lessons = demo.lessons.filter((l) => l.id !== id); },
+    async uploadHandout(pid, _slug, file, title, lecturer) { await sleep(600); demo.handouts.unshift({ id: 'h' + Date.now(), project_id: pid, title, lecturer, file_size: file.size, is_published: true }); },
+    async setHandoutPublished(id, on) { demo.handouts.find((h) => h.id === id).is_published = on; },
+    async deleteHandout(id) { demo.handouts = demo.handouts.filter((h) => h.id !== id); },
+    async upsertStudent(r) {
+      await sleep(150);
+      const ex = demo.students.find((x) => x.phone === r.p_phone);
+      if (!ex && !r.p_national_id) throw new Error('NATIONAL_ID_REQUIRED');
+      if (ex) { ex.full_name = r.p_full_name; ex.student_no = r.p_student_no || ex.student_no; return { created: false }; }
+      demo.students.push({ user_id: 'u' + Date.now() + Math.random(), full_name: r.p_full_name, student_no: r.p_student_no, phone: r.p_phone });
+      return { created: true };
+    },
     async attendance(sid) { return demo.attendance[sid] || []; },
     async mark(sid, uid, on) {
       const list = demo.attendance[sid] = demo.attendance[sid] || [];
@@ -91,11 +121,30 @@
     async sessions(pid) { return must(await sb.from('class_sessions').select('id,project_id,session_date,start_time,title,lecturer,region,session_type,checkin_open_until').eq('project_id', pid).order('session_date', { ascending: false }).order('start_time', { ascending: true })); },
     async addSession(row) { return must(await sb.from('class_sessions').insert(row).select('id,project_id,session_date,start_time,title,lecturer,region,session_type,checkin_open_until').single()); },
     async students(pid) {
-      const rows = must(await sb.from('enrollments').select('user_id,student_no,status,profiles(full_name)').eq('project_id', pid).neq('status', 'paused'));
-      return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, full_name: r.profiles?.full_name || '(未填姓名)' }))
+      const rows = must(await sb.from('enrollments').select('user_id,student_no,status,profiles(full_name,login_phone)').eq('project_id', pid).neq('status', 'paused'));
+      return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, full_name: r.profiles?.full_name || '(未填姓名)', phone: r.profiles?.login_phone || '' }))
         .sort((a, b) => String(a.student_no || '').localeCompare(String(b.student_no || '')));
     },
     async attendance(sid) { return must(await sb.from('attendance').select('user_id,attended_via,checked_at').eq('session_id', sid)); },
+    async upsertStudent(r) { return must(await sb.rpc('admin_upsert_student', r)); },
+    async handouts(pid) { return must(await sb.from('handouts').select('id,project_id,title,lecturer,file_path,file_size,is_published').eq('project_id', pid).order('sort_order').order('created_at', { ascending: false })); },
+    async uploadHandout(pid, slug, file, title, lecturer) {
+      const path = `${slug}/${crypto.randomUUID()}.pdf`;
+      const up = await sb.storage.from('handouts').upload(path, file, { contentType: 'application/pdf', upsert: false });
+      if (up.error) throw up.error;
+      const ins = await sb.from('handouts').insert({ project_id: pid, title, lecturer: lecturer || null, file_path: path, file_size: file.size });
+      if (ins.error) { await sb.storage.from('handouts').remove([path]); throw ins.error; }
+    },
+    async lessons(pid) { return must(await sb.from('lessons').select('id,project_id,title,description,video_url,is_published,sort_order').eq('project_id', pid).order('sort_order')); },
+    async addLesson(row) { must(await sb.from('lessons').insert(row)); },
+    async setLessonPublished(id, on) { must(await sb.from('lessons').update({ is_published: on }).eq('id', id)); },
+    async deleteLesson(id) { must(await sb.from('lessons').delete().eq('id', id)); },
+    async setHandoutPublished(id, on) { must(await sb.from('handouts').update({ is_published: on }).eq('id', id)); },
+    async deleteHandout(id) {
+      const h = must(await sb.from('handouts').select('file_path').eq('id', id).single());
+      must(await sb.from('handouts').delete().eq('id', id));
+      await sb.storage.from('handouts').remove([h.file_path]);
+    },
     async mark(sid, uid, on) {
       if (on) must(await sb.from('attendance').upsert({ session_id: sid, user_id: uid, attended_via: '補課' }, { onConflict: 'session_id,user_id', ignoreDuplicates: true }));
       else must(await sb.from('attendance').delete().eq('session_id', sid).eq('user_id', uid));
@@ -106,7 +155,7 @@
   };
 
   // ============ 狀態 ============
-  const st = { projects: [], pid: null, sessions: [], sid: null, students: [], att: [], tok: null, filter: '', projector: false };
+  const st = { view: 'sessions', projects: [], pid: null, sessions: [], sid: null, students: [], att: [], tok: null, filter: '', projector: false };
   let poll = null;
 
   const checkinUrl = (sid, token) => new URL('./', location.href).href.replace(/[#?].*$/, '') + `#/checkin/${encodeURIComponent(sid)}/${encodeURIComponent(token)}`;
@@ -163,9 +212,7 @@
       </button>`;
     }).join('');
     $app.innerHTML = shell(`
-      <div class="toolbar">
-        <select id="proj" aria-label="專案">${st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-      </div>
+      ${topToolbar()}
       <h2 class="section-title">選擇要報到的場次</h2>
       ${rows ? `<div class="list">${rows}</div>` : '<div class="empty">這個專案還沒有場次</div>'}
       <h2 class="section-title">新增場次</h2>
@@ -182,7 +229,7 @@
         <div class="field"><label for="a_type">活動類型</label><input id="a_type" placeholder="實務演練／大師講座"></div>
         <button class="btn btn-green btn-block" type="submit">新增場次</button>
       </form>`);
-    document.getElementById('proj').addEventListener('change', async (e) => { st.pid = e.target.value; await loadSessions(); viewSessions(); });
+    bindTopToolbar();
     document.getElementById('addForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
@@ -191,6 +238,224 @@
         await api.addSession({ project_id: st.pid, session_date: v('a_date'), start_time: v('a_time') || null, title: v('a_title'), lecturer: v('a_lect') || null, region: v('a_region') || null, session_type: v('a_type') || null });
         toast('已新增場次'); await loadSessions(); viewSessions();
       } catch (err) { toast(errText(err)); }
+    });
+  }
+
+  function topToolbar() {
+    return `<div class="toolbar">
+        <select id="proj" aria-label="專案">${st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        <div class="seg">
+          <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>
+          <button class="${st.view === 'students' ? 'on' : ''}" data-act="view-students">學員管理</button>
+          <button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
+          <button class="${st.view === 'lessons' ? 'on' : ''}" data-act="view-lessons">線上課程</button>
+        </div>
+      </div>`;
+  }
+  function bindTopToolbar() {
+    document.getElementById('proj').addEventListener('change', async (e) => {
+      st.pid = e.target.value;
+      if (st.view === 'students') { await viewStudents(); } else if (st.view === 'handouts') { await viewHandouts(); } else if (st.view === 'lessons') { await viewLessons(); } else { await loadSessions(); viewSessions(); }
+    });
+  }
+
+  // ---------- 學員管理 ----------
+  const normPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (/^8869\d{8}$/.test(d)) d = '0' + d.slice(3); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
+  const CSV_COLS = ['手機', '身分證字號', '姓名', 'Email', '學校', '科系', '生日', '地址', '學號'];
+  function toRpcRow(c, slug) {
+    const bd = String(c[6] || '').trim().replace(/[/.]/g, '-');
+    return {
+      p_phone: normPhone(c[0]), p_national_id: String(c[1] || '').trim().toUpperCase(), p_full_name: String(c[2] || '').trim(),
+      p_email: c[3] || null, p_school: c[4] || null, p_department: c[5] || null,
+      p_birthday: /^\d{4}-\d{1,2}-\d{1,2}$/.test(bd) ? bd : null, p_address: c[7] || null,
+      p_project_slug: slug, p_student_no: c[8] || null
+    };
+  }
+
+  async function viewStudents() {
+    stopPoll(); st.view = 'students';
+    $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
+    st.students = await api.students(st.pid);
+    const proj = st.projects.find((p) => p.id === st.pid);
+    $app.innerHTML = shell(`
+      ${topToolbar()}
+      <div class="grid grid-2">
+        <div>
+          <h2 class="section-title">新增／更新學員</h2>
+          <form class="card form" id="stuForm" autocomplete="off">
+            <div id="stuMsg" role="alert"></div>
+            <div class="grid grid-2">
+              <div class="field"><label for="s_phone">手機號碼（登入帳號）*</label><input id="s_phone" type="tel" inputmode="numeric" placeholder="09xxxxxxxx"></div>
+              <div class="field"><label for="s_id">身分證字號（初始密碼）</label><input id="s_id" autocapitalize="characters" autocomplete="off" placeholder="新學員必填"></div>
+            </div>
+            <div class="grid grid-2">
+              <div class="field"><label for="s_name">姓名 *</label><input id="s_name"></div>
+              <div class="field"><label for="s_no">學號</label><input id="s_no" placeholder="例如 AITC-2026-001"></div>
+            </div>
+            <div class="field"><label for="s_email">Email</label><input id="s_email" type="email"></div>
+            <div class="grid grid-2">
+              <div class="field"><label for="s_school">學校</label><input id="s_school"></div>
+              <div class="field"><label for="s_dept">科系</label><input id="s_dept"></div>
+            </div>
+            <div class="grid grid-2">
+              <div class="field"><label for="s_bd">生日</label><input id="s_bd" type="date"></div>
+              <div class="field"><label for="s_addr">地址</label><input id="s_addr"></div>
+            </div>
+            <p class="hint" style="margin:0">同一支手機已存在時會更新資料；身分證字號留空就不會改密碼。</p>
+            <button class="btn btn-green btn-block" type="submit">儲存學員</button>
+          </form>
+
+          <h2 class="section-title">批次匯入</h2>
+          <form class="card form" id="bulkForm">
+            <p class="hint" style="margin:0">從 Excel／Google 試算表複製貼上即可，欄位順序：<br><strong>${CSV_COLS.join('、')}</strong><br>第一列是標題會自動略過。</p>
+            <textarea id="bulk" rows="7" style="width:100%;border:1.5px solid #cfd0dc;border-radius:12px;padding:10px;font:inherit;font-size:15px" placeholder="0911222333	A123456789	王小明	ming@example.com	○○大學	資訊管理系	2004-05-20	台北市…	AITC-2026-001"></textarea>
+            <div id="bulkMsg"></div>
+            <button class="btn btn-primary btn-block" type="submit">開始匯入</button>
+          </form>
+        </div>
+        <div>
+          <h2 class="section-title">${esc(proj?.name || '')} 學員（${st.students.length} 人）</h2>
+          <div class="card">${st.students.map((x) => `<div class="stu"><div><div class="nm">${esc(x.full_name)}</div>
+              <div class="sub">${esc(x.student_no || '—')}｜${esc(x.phone || '')}</div></div></div>`).join('') || '<div class="hint">還沒有學員</div>'}</div>
+        </div>
+      </div>`);
+    bindTopToolbar();
+    const slug = proj?.slug || 'aitc';
+    document.getElementById('stuForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value.trim();
+      const m = document.getElementById('stuMsg');
+      const row = toRpcRow([v('s_phone'), v('s_id'), v('s_name'), v('s_email'), v('s_school'), v('s_dept'), v('s_bd'), v('s_addr'), v('s_no')], slug);
+      if (!/^09\d{8}$/.test(row.p_phone)) { m.innerHTML = '<div class="msg msg-err">手機號碼格式不對（09 開頭共 10 碼）</div>'; return; }
+      if (!row.p_full_name) { m.innerHTML = '<div class="msg msg-err">姓名必填</div>'; return; }
+      const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        const r = await api.upsertStudent(row);
+        toast(r.created ? '已新增學員' : '已更新學員資料');
+        await viewStudents();
+      } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
+    });
+    document.getElementById('bulkForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const out = document.getElementById('bulkMsg');
+      const lines = document.getElementById('bulk').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const rows = lines.map((l) => l.split(l.includes('\t') ? '\t' : ',').map((c) => c.trim()))
+        .filter((c) => !/手機|phone/i.test(c[0]));
+      if (!rows.length) { out.innerHTML = '<div class="msg msg-err">沒有可匯入的資料</div>'; return; }
+      const b = e.target.querySelector('button'); b.disabled = true;
+      let ok = 0; const fails = [];
+      for (let i = 0; i < rows.length; i++) {
+        out.innerHTML = `<div class="msg msg-info">匯入中… ${i + 1} / ${rows.length}</div>`;
+        const r = toRpcRow(rows[i], slug);
+        const bad = !/^09\d{8}$/.test(r.p_phone) ? '手機號碼格式不對' : (r.p_national_id && !/^[A-Z][0-9A-D]\d{8}$/.test(r.p_national_id)) ? '身分證字號格式不對' : !r.p_full_name ? '姓名必填' : '';
+        if (bad) { fails.push(`第 ${i + 1} 筆（${rows[i][2] || rows[i][0] || ''}）：${bad}`); continue; }
+        try { await api.upsertStudent(r); ok++; }
+        catch (err) { fails.push(`第 ${i + 1} 筆（${rows[i][2] || rows[i][0] || ''}）：${errText(err)}`); }
+      }
+      document.getElementById('bulk').value = '';
+      await viewStudents();
+      document.getElementById('bulkMsg').innerHTML = `<div class="msg ${fails.length ? 'msg-err' : 'msg-ok'}">完成：成功 ${ok} 筆${fails.length ? `，失敗 ${fails.length} 筆<br>${fails.map(esc).join('<br>')}` : ''}</div>`;
+    });
+  }
+
+  // ---------- 電子講義 ----------
+  const fmtSize = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`) : '');
+  async function viewHandouts() {
+    stopPoll(); st.view = 'handouts';
+    $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
+    const list = await api.handouts(st.pid);
+    const proj = st.projects.find((p) => p.id === st.pid);
+    $app.innerHTML = shell(`
+      ${topToolbar()}
+      <div class="grid grid-2">
+        <div>
+          <h2 class="section-title">上傳講義</h2>
+          <form class="card form" id="hoForm">
+            <div id="hoMsg" role="alert"></div>
+            <div class="field"><label for="h_file">PDF 檔案（可一次選多個）</label><input id="h_file" type="file" accept="application/pdf" multiple style="padding:10px"></div>
+            <div class="field"><label for="h_title">講義名稱</label><input id="h_title" placeholder="留空＝使用檔名"></div>
+            <div class="field"><label for="h_lect">講師</label><input id="h_lect" placeholder="例如：李勝隆 老師"></div>
+            <p class="hint" style="margin:0">上傳後，${esc(proj?.name || '')} 的學員登入就能在「電子講義」下載。單檔上限 50MB。</p>
+            <button class="btn btn-green btn-block" type="submit">上傳</button>
+          </form>
+        </div>
+        <div>
+          <h2 class="section-title">已上傳（${list.length} 份）</h2>
+          <div class="card">${list.map((h) => `<div class="stu"><div><div class="nm">${esc(h.title)}</div>
+              <div class="sub">${esc(h.lecturer || '—')}｜${fmtSize(h.file_size)}｜${h.is_published ? '上架中' : '已下架'}</div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+                <button class="btn btn-line" data-act="ho-toggle" data-id="${esc(h.id)}" data-on="${h.is_published ? '0' : '1'}">${h.is_published ? '下架' : '上架'}</button>
+                <button class="btn btn-red" data-act="ho-del" data-id="${esc(h.id)}">刪除</button>
+              </div></div>`).join('') || '<div class="hint">還沒有講義</div>'}</div>
+        </div>
+      </div>`);
+    bindTopToolbar();
+    document.getElementById('hoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const files = [...document.getElementById('h_file').files];
+      const m = document.getElementById('hoMsg');
+      if (!files.length) { m.innerHTML = '<div class="msg msg-err">請選擇 PDF 檔案</div>'; return; }
+      const bad = files.find((f) => f.type !== 'application/pdf' || f.size > 52428800);
+      if (bad) { m.innerHTML = `<div class="msg msg-err">${esc(bad.name)} 不是 PDF 或超過 50MB</div>`; return; }
+      const title = document.getElementById('h_title').value.trim();
+      const lect = document.getElementById('h_lect').value.trim();
+      const b = e.target.querySelector('button'); b.disabled = true;
+      let ok = 0; const fails = [];
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        m.innerHTML = `<div class="msg msg-info">上傳中… ${i + 1} / ${files.length}：${esc(f.name)}</div>`;
+        const t = (files.length === 1 && title) ? title : f.name.replace(/\.pdf$/i, '').replace(/^[_\s]+/, '');
+        try { await api.uploadHandout(st.pid, proj?.slug || 'aitc', f, t, lect); ok++; }
+        catch (err) { fails.push(`${f.name}：${errText(err)}`); }
+      }
+      await viewHandouts();
+      if (fails.length) document.getElementById('hoMsg').innerHTML = `<div class="msg msg-err">成功 ${ok} 份，失敗 ${fails.length} 份<br>${fails.map(esc).join('<br>')}</div>`;
+      else toast(`已上傳 ${ok} 份講義`);
+    });
+  }
+
+  // ---------- 線上課程 ----------
+  const isVideoUrl = (v) => /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|iframe\.mediadelivery\.net|player\.mediadelivery\.net)\//.test(v);
+  async function viewLessons() {
+    stopPoll(); st.view = 'lessons';
+    $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
+    const list = await api.lessons(st.pid);
+    $app.innerHTML = shell(`
+      ${topToolbar()}
+      <div class="grid grid-2">
+        <div>
+          <h2 class="section-title">新增影片</h2>
+          <form class="card form" id="lsForm">
+            <div id="lsMsg" role="alert"></div>
+            <div class="field"><label for="l_url">影片網址 *</label><input id="l_url" placeholder="YouTube／Vimeo／Bunny Stream 網址"></div>
+            <div class="field"><label for="l_title">標題 *</label><input id="l_title"></div>
+            <div class="field"><label for="l_desc">說明（講師、課程名稱）</label><input id="l_desc"></div>
+            <div class="field"><label for="l_min">片長（分鐘）</label><input id="l_min" type="number" min="1" inputmode="numeric"></div>
+            <p class="hint" style="margin:0">YouTube 影片建議設為「不公開」，外人搜尋不到，學員在學習平台內觀看。</p>
+            <button class="btn btn-green btn-block" type="submit">新增影片</button>
+          </form>
+        </div>
+        <div>
+          <h2 class="section-title">影片清單（${list.length} 部）</h2>
+          <div class="card">${list.map((l) => `<div class="stu"><div style="min-width:0"><div class="nm">${esc(l.title)}</div>
+              <div class="sub" style="word-break:break-all">${esc(l.description || '')}｜${l.is_published ? '上架中' : '已下架'}</div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto">
+                <button class="btn btn-line" data-act="ls-toggle" data-id="${esc(l.id)}" data-on="${l.is_published ? '0' : '1'}">${l.is_published ? '下架' : '上架'}</button>
+                <button class="btn btn-red" data-act="ls-del" data-id="${esc(l.id)}">刪除</button>
+              </div></div>`).join('') || '<div class="hint">還沒有影片</div>'}</div>
+        </div>
+      </div>`);
+    bindTopToolbar();
+    document.getElementById('lsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value.trim();
+      const m = document.getElementById('lsMsg');
+      if (!isVideoUrl(v('l_url'))) { m.innerHTML = '<div class="msg msg-err">請貼上 YouTube、Vimeo 或 Bunny Stream 的影片網址</div>'; return; }
+      if (!v('l_title')) { m.innerHTML = '<div class="msg msg-err">標題必填</div>'; return; }
+      try {
+        await api.addLesson({ project_id: st.pid, title: v('l_title'), description: v('l_desc') || null, video_url: v('l_url'), duration_min: Number(v('l_min')) || null, sort_order: list.length + 1 });
+        toast('已新增影片'); await viewLessons();
+      } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; }
     });
   }
 
@@ -204,7 +469,7 @@
     const open = tok?.is_open;
     const attMap = new Map(st.att.map((a) => [a.user_id, a]));
     const q = st.filter.toLowerCase();
-    const list = st.students.filter((x) => !q || (x.full_name + (x.student_no || '')).toLowerCase().includes(q));
+    const list = st.students.filter((x) => !q || (x.full_name + (x.student_no || '') + (x.phone || '')).toLowerCase().includes(q));
     const present = st.students.filter((x) => attMap.has(x.user_id)).length;
 
     if (st.projector && open) {
@@ -245,11 +510,11 @@
         </div>
         <div class="card">
           <h2 style="margin:0 0 10px;font-size:20px">學員名單（${present}/${st.students.length}）</h2>
-          <input class="stu-search" id="flt" placeholder="搜尋姓名或學號" value="${esc(st.filter)}">
+          <input class="stu-search" id="flt" placeholder="搜尋姓名、學號或手機" value="${esc(st.filter)}">
           <div>${list.map((x) => {
             const a = attMap.get(x.user_id);
             return `<div class="stu"><div><div class="nm">${esc(x.full_name)}</div>
-                <div class="sub">${esc(x.student_no || '')}${a ? `｜${esc(a.attended_via)} ${esc(fmtTime(a.checked_at))}` : ''}</div></div>
+                <div class="sub">${esc(x.student_no || '')}${x.phone ? `｜${esc(x.phone.slice(-3))}` : ''}${a ? `｜${esc(a.attended_via)} ${esc(fmtTime(a.checked_at))}` : ''}</div></div>
               ${a ? `<button class="btn btn-line" data-act="unmark" data-uid="${esc(x.user_id)}">✓ 已報到</button>`
                   : `<button class="btn btn-green" data-act="mark" data-uid="${esc(x.user_id)}">手動報到</button>`}</div>`;
           }).join('') || '<div class="hint" style="padding:12px 0">沒有符合的學員</div>'}</div>
@@ -303,6 +568,14 @@
     try {
       if (act === 'logout') { stopPoll(); await api.signOut(); viewLogin(); }
       else if (act === 'pick') { await openConsole(el.dataset.id); }
+      else if (act === 'view-students') { await viewStudents(); }
+      else if (act === 'view-handouts') { await viewHandouts(); }
+      else if (act === 'view-lessons') { await viewLessons(); }
+      else if (act === 'ls-toggle') { await api.setLessonPublished(el.dataset.id, el.dataset.on === '1'); await viewLessons(); }
+      else if (act === 'ls-del') { if (!window.confirm('確定要刪除這部影片嗎？')) return; await api.deleteLesson(el.dataset.id); await viewLessons(); toast('已刪除'); }
+      else if (act === 'ho-toggle') { await api.setHandoutPublished(el.dataset.id, el.dataset.on === '1'); await viewHandouts(); }
+      else if (act === 'ho-del') { if (!window.confirm('確定要刪除這份講義嗎？學員將無法再下載。')) return; await api.deleteHandout(el.dataset.id); await viewHandouts(); toast('已刪除'); }
+      else if (act === 'view-sessions') { st.view = 'sessions'; await loadSessions(); viewSessions(); }
       else if (act === 'back') { st.sid = null; await loadSessions(); viewSessions(); }
       else if (act === 'open') { el.disabled = true; await api.open(st.sid, Number(document.getElementById('mins').value)); await refreshConsole(true); toast('已開放報到'); }
       else if (act === 'close') { if (!window.confirm('確定要結束報到嗎？結束後學員就不能再掃碼。')) return; await api.close(st.sid); st.projector = false; await refreshConsole(true); toast('已結束報到'); }
