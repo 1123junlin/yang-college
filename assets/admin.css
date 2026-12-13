@@ -41,3 +41,18 @@
 @media (max-width: 719px) { .toolbar { flex-direction: column; align-items: stretch; } .seg { display: grid; grid-template-columns: 1fr 1fr; } }
 .stu-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
 .stu-btn:hover { background: var(--bg); }
+
+/* 課程資訊編輯 */
+.course-row .c-thumb { flex: 0 0 auto; width: 90px; height: 68px; object-fit: cover; border-radius: 10px; }
+.editor { align-items: start; }
+.ed-h { margin: 8px 0 0; font-size: 18px; color: var(--purple-700); }
+.ed-text { width: 100%; border: 1.5px solid #cfd0dc; border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; line-height: 1.7; resize: vertical; }
+.switch { display: flex; align-items: center; gap: 10px; font-weight: 700; background: var(--green-soft); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.switch input { width: 22px; height: 22px; accent-color: var(--green-dark); }
+.poster-prev { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #f0f0f4; border-radius: 12px; }
+.poster-empty { aspect-ratio: 16/9; border-radius: 12px; background: #f0f0f4; color: var(--ink-3); display: flex; align-items: center; justify-content: center; }
+.ed-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; z-index: 4; }
+.ed-actions .btn { flex: 1 1 160px; }
+.field select { width: 100%; }
+.grid > * { min-width: 0; }
+#c_poster { width: 100%; max-width: 100%; }

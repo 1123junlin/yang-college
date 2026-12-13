@@ -174,6 +174,28 @@ button, input { font: inherit; }
 .tabs { margin-top: 4px; }
 @media (min-width: 720px) { .tabs { grid-template-columns: repeat(6, 1fr) !important; } }
 
+/* ---------- 課程詳細頁 ---------- */
+a.row-link { text-decoration: none; color: inherit; position: relative; padding-right: 30px; }
+a.row-link:hover { box-shadow: 0 0 0 2px var(--purple-500), var(--shadow); }
+.row .summary { color: var(--purple-700); font-size: 15px; margin-top: 2px; }
+.row-thumb { flex: 0 0 auto; width: 88px; height: 66px; object-fit: cover; border-radius: 10px; }
+@media (max-width: 420px) { .row-thumb { width: 64px; height: 64px; } }
+.row-go { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; color: var(--ink-3); }
+.course-wrap { max-width: 760px; padding-top: 14px; }
+.course-poster { display: block; width: 100%; height: auto; border-radius: 16px; margin: 10px 0 14px; box-shadow: var(--shadow); }
+.course-card { margin-top: 10px; }
+.course-card h1 { font-size: 24px; line-height: 1.4; margin: 8px 0 6px; }
+.course-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.course-summary { color: var(--purple-700); font-weight: 600; margin: 0 0 6px; }
+.course-facts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.course-facts > div { display: flex; gap: 12px; }
+.course-facts .k { flex: 0 0 auto; color: var(--ink-2); width: 76px; }
+.course-facts .v { font-weight: 600; }
+.course-facts small { font-weight: 400; color: var(--ink-2); font-size: 15px; }
+.course-content { margin-top: 16px; }
+.course-content h2 { margin: 0 0 8px; font-size: 20px; }
+.course-content p { margin: 0 0 12px; }
+
 /* ---------- 電子講義 ---------- */
 .handout { align-items: flex-start; }
 .pdf-icon { flex: 0 0 auto; width: 52px; height: 64px; border-radius: 8px; background: #fdecec; color: #c0392b; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #f3c4c0; }

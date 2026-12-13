@@ -22,6 +22,8 @@ supabase/04_checkin.sql       手機掃碼報到（執行一次）
 supabase/05_phone_login.sql   手機號碼登入（密碼＝身分證字號）＋輸入手機報到（執行一次）
 supabase/06_handouts.sql      電子講義（執行一次）
 supabase/07_public_info.sql   課程首頁公開資訊：課程表、最新消息（執行一次）
+supabase/08_course_content.sql 課程上架：宣傳圖片、行銷文案、報名連結、講師頭銜、地點（執行一次）
+assets/demo-data.js           示範模式的測試帳號、課程表（正式上線後不會用到）
 CNAME                 自訂網域 yang-college.com
 ```
 
@@ -33,7 +35,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql` → 各按一次 Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -69,7 +71,7 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 
 1. Supabase → Authentication → Users → **Add user** → Create new user，輸入你的 Email 和密碼，勾選 Auto Confirm
 2. SQL Editor 執行 `03_admin_snippets.sql` 的第 ① 段（把 email 換成你的）
-3. 用這組 Email／密碼登入 admin.html
+3. 用這組 Email／密碼登入 admin.html（學員帳號若被設為管理員，也可以直接用手機號碼登入後台）
 
 ## 學員帳號
 
@@ -105,7 +107,8 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 | 要做的事 | 怎麼做 |
 |---|---|
 | 新增學員 | Authentication → Users → Invite user（學員收信自己設定密碼）→ 執行 ② 填個資、③ 加入專案 |
-| 新增課程場次 | admin.html 下方「新增場次」，或執行 ④ |
+| 上架課程 | admin.html →「課程資訊」→ 新增課程：宣傳圖片、行銷文案、日期時間、地點、講師與頭銜、報名連結；可隨時上架／下架 |
+| 最新消息 | admin.html →「課程資訊」下方發布 |
 | 登記出席 | 實體課用掃碼報到；直播課或補登可在 admin.html 按「手動報到」，大量補登用 ⑤ |
 | 發證書 | Storage → certificates → 建立「學員 user id」資料夾 → 上傳 PDF → 執行 ⑥ |
 | 上架影片 | admin.html →「線上課程」貼上影片網址 |

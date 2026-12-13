@@ -7,6 +7,9 @@
 update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'you@example.com');
 
+-- ①-b 讓「手機號碼登入的學員帳號」也能登入後台上架課程
+update public.profiles set role = 'admin' where login_phone = '0911433360';
+
 -- ② 填寫學員個資（帳號要先在 Authentication → Users → Invite 建立）
 update public.profiles set
   full_name  = '王小明',

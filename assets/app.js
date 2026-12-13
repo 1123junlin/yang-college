@@ -31,37 +31,11 @@
       { id: 'p5', slug: 'etiquette', name: '兒童禮儀班', subtitle: '「教養」是孩子一生的資產', external_url: 'https://www.i-talent.com.tw/files/13-1005-4154.php', banner_url: 'assets/banners/etiquette.jpg', portal_enabled: false },
       { id: 'p6', slug: 'manager', name: '未來經理人培育計畫', subtitle: '打造自己 成為職場MVP', external_url: 'https://www.i-talent.com.tw/files/11-1005-375.php', banner_url: 'assets/banners/ipro.jpg', portal_enabled: false }
     ],
-    // 示範測試帳號（假資料）
-    accounts: [
-      { phone: '0911433360', password: 'N125549242',
-        profile: { full_name: '賴俊燐', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
-        attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']] },
-      { phone: '12345678', password: '0000',
-        profile: { full_name: '簡郡慧', phone: '12345678', email: null, school: '清華大學', department: '教育學系', address: null, birthday: null },
-        attendance: [['s3', '現場'], ['s4', '現場']] }
-    ].map((a) => ({ ...a, attendance: a.attendance.map(([session_id, attended_via]) => ({ session_id, attended_via })) })),
-    enrollment: { student_no: 'AITC-2026-018', status: 'active', enrolled_at: '2026-09-01' },
-    sessions: [
-      ['s1', '2026-11-15', '創意思考與提案技巧(上)', '吳佳臻 老師｜台灣青年社會服務推展協會講師', '台北', '實務演練'],
-      ['s2', '2026-11-15', '創意思考與提案技巧(下)', '吳佳臻 老師｜台灣青年社會服務推展協會講師', '台北', '實務演練'],
-      ['s3', '2026-11-22', '職涯認知與實務(上)－找到自己想要的出路', '楊智為 老師｜勤智企管顧問有限公司 總經理', '台北', '大師講座'],
-      ['s4', '2026-11-22', '職涯認知與實務(下)－職場存活最重要的三件事', '楊智為 老師｜勤智企管顧問有限公司 總經理', '台北', '大師講座'],
-      ['s5', '2026-12-06', 'DISC性格特質分析(上)－原來我是這樣的人', '羅懿芬 老師｜卓越華人訓練團隊 執行總監', '台北', '實務演練'],
-      ['s6', '2026-12-06', 'DISC性格特質分析(下)－原來我是這樣的人', '羅懿芬 老師｜卓越華人訓練團隊 執行總監', '台北', '實務演練'],
-      ['s10', '2026-12-13', 'MBTI自我人格分析(上)－拒絕內耗，看見自己的優勢與內在超能力', '陳致遠 老師｜瑞星管理顧問股份有限公司 副理', '台北', '實務演練'],
-      ['s11', '2026-12-13', 'MBTI自我人格分析(下)－拒絕內耗，看見自己的優勢與內在超能力', '陳致遠 老師｜瑞星管理顧問股份有限公司 副理', '台北', '實務演練'],
-      ['s12', '2027-01-10', '台上表達實務技巧(上)', '王東明 老師｜京城創藝 創意行銷總監', '台北', '實務演練'],
-      ['s13', '2027-01-10', '台上表達實務技巧(下)', '王東明 老師｜京城創藝 創意行銷總監', '台北', '實務演練'],
-      ['s14', '2027-01-24', '表達能力理論與技巧(上)', '楊迺仁 老師｜世新大學口語傳播系 講師', '台北', '大師講座'],
-      ['s15', '2027-01-24', '表達能力理論與技巧(下)', '楊迺仁 老師｜世新大學口語傳播系 講師', '台北', '大師講座'],
-      ['s16', '2027-02-14', 'KPI目標管理實務(上)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練'],
-      ['s17', '2027-02-14', 'KPI目標管理實務(下)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師｜職涯財富教練', '台北', '實務演練']
-    ].map(([id, session_date, title, lecturer, region, session_type]) => ({ id, session_date, title, lecturer, region, session_type })),
-    announcements: [
-      { id: 'a1', title: '【最新公告】AI新世代未來企業人才培訓營 2026年9月-2027年2月全台課程表', url: 'https://www.i-talent.com.tw/files/11-1005-374.php', published_on: '2026-07-10' },
-      { id: 'a2', title: '【公告】11/15(日)台北課程異動訊息', url: 'https://www.i-talent.com.tw/files/11-1005-306.php', published_on: '2026-10-27' },
-      { id: 'a3', title: '【學員服務】讓學長姐來為你領路', url: 'http://www.i-talent.com.tw/files/11-1005-388.php', published_on: '2024-03-16' }
-    ],
+    // 測試帳號、課程表、最新消息放在 assets/demo-data.js（前後台共用）
+    get accounts() { return window.DEMO_STORE.accounts; },
+    get sessions() { return window.DEMO_STORE.fresh().sessions; },
+    get announcements() { return window.DEMO_STORE.fresh().announcements.filter((a) => a.is_published !== false).sort((a, b) => String(b.published_on).localeCompare(String(a.published_on))); },
+    enrollment: { student_no: null, status: 'active', enrolled_at: '2026-09-01' },
     certificates: [
       { id: 'c1', title: '2026 秋季 AI學習與應用實務 研修證書', issued_on: '2026-10-20', file_path: 'demo/c1.pdf' }
     ],
@@ -99,7 +73,8 @@
     async profile() { return this._acct().profile; },
     async enrollment(p) { return p.slug === 'aitc' ? demoData.enrollment : null; },
     async sessions() { return demoData.sessions; },
-    async publicSessions() { return demoData.sessions; },
+    async publicSessions() { return demoData.sessions.filter((x) => x.is_published !== false).sort((a, b) => (a.session_date + (a.start_time || '')).localeCompare(b.session_date + (b.start_time || ''))); },
+    async session(_p, id) { return demoData.sessions.find((x) => x.id === id && x.is_published !== false) || null; },
     async announcements() { return demoData.announcements; },
     async attendance() { return this._acct().attendance; },
     async certificates() { return demoData.certificates; },
@@ -152,7 +127,8 @@
     async profile() { return must(await sb.from('profiles').select('full_name,phone,email,school,department,address,birthday').eq('id', this._user.id).single()); },
     async enrollment(p) { return must(await sb.from('enrollments').select('student_no,status,enrolled_at').eq('project_id', p.id).eq('user_id', this._user.id).maybeSingle()); },
     async sessions(p) { return must(await sb.from('class_sessions').select('id,session_date,title,lecturer,region,session_type,info_url').eq('project_id', p.id).order('session_date')); },
-    async publicSessions(p) { return must(await sb.from('class_sessions').select('id,session_date,start_time,title,lecturer,region,session_type,info_url').eq('project_id', p.id).order('session_date').order('start_time')); },
+    async publicSessions(p) { return must(await sb.from('class_sessions').select('id,session_date,start_time,end_time,title,lecturer,lecturer_title,region,session_type,venue,poster_url,summary,content,signup_url,info_url').eq('project_id', p.id).eq('is_published', true).order('session_date').order('start_time')); },
+    async session(p, id) { return must(await sb.from('class_sessions').select('id,session_date,start_time,end_time,title,lecturer,lecturer_title,region,session_type,venue,poster_url,summary,content,signup_url,info_url').eq('project_id', p.id).eq('id', id).eq('is_published', true).maybeSingle()); },
     async announcements(p) { return must(await sb.from('announcements').select('id,title,url,published_on').eq('project_id', p.id).eq('is_published', true).order('published_on', { ascending: false }).limit(6)); },
     async attendance(p) {
       const rows = must(await sb.from('attendance').select('session_id,attended_via,class_sessions!inner(project_id)').eq('user_id', this._user.id).eq('class_sessions.project_id', p.id));
@@ -362,7 +338,7 @@
     const counts = Object.fromEntries(REGIONS.map((r) => [r, sessions.filter((x) => (x.region || '台北') === r && x.session_date >= t).length]));
     const memberBtn = (tab, icon, label, hint) => `<a class="member-btn" href="#/p/${encodeURIComponent(p.slug)}/${tab}">
         <span class="mi" aria-hidden="true">${icon}</span><span class="ml">${label}</span><span class="mh">${user ? hint : '🔒 需登入'}</span></a>`;
-    const schedRow = (x) => sessionRow(x) ;
+    const schedRow = (x) => sessionRow(x, null, `#/p/${encodeURIComponent(p.slug)}/course/${encodeURIComponent(x.id)}`);
     return shell(`
       <section class="proj-hero">
         ${p.banner_url ? `<img src="${esc(p.banner_url)}" alt="${esc(p.name)}">` : ''}
@@ -424,14 +400,59 @@
     return data;
   }
 
-  function sessionRow(s, via) {
+  const hm = (t) => (t ? String(t).slice(0, 5) : '');
+  const timeRange = (s) => (s.start_time ? hm(s.start_time) + (s.end_time ? '–' + hm(s.end_time) : '') : '');
+  const lecturerText = (s) => [s.lecturer, s.lecturer_title].filter(Boolean).join('｜');
+
+  function sessionRow(s, via, href) {
     const d = dateParts(s.session_date);
-    return `<div class="row">
+    const tag = href ? 'a' : 'div';
+    return `<${tag} class="row${href ? ' row-link' : ''}"${href ? ` href="${esc(href)}"` : ''}>
       <div class="date"><div class="m">${d.m}月</div><div class="d">${d.d}</div><div class="y">${esc(d.y)}</div></div>
       <div class="body"><div class="title">${esc(s.title)}</div>
-        <div class="meta">${s.lecturer ? `<span>${esc(s.lecturer)}</span>` : ''}${s.region ? `<span>${esc(s.region)}</span>` : ''}${s.session_type ? `<span>${esc(s.session_type)}</span>` : ''}</div></div>
+        ${s.summary && href ? `<div class="summary">${esc(s.summary)}</div>` : ''}
+        <div class="meta">${lecturerText(s) ? `<span>${esc(lecturerText(s))}</span>` : ''}${timeRange(s) ? `<span>${esc(timeRange(s))}</span>` : ''}${s.region ? `<span>${esc(s.region)}</span>` : ''}${s.session_type ? `<span>${esc(s.session_type)}</span>` : ''}</div></div>
+      ${s.poster_url && href ? `<img class="row-thumb" src="${esc(s.poster_url)}" alt="" loading="lazy">` : ''}
       ${via ? `<div class="side"><span class="pill pill-green">${esc(via)}</span></div>` : ''}
-    </div>`;
+      ${href ? '<span class="row-go" aria-hidden="true">›</span>' : ''}
+    </${tag}>`;
+  }
+
+  // 行銷文案：純文字＋換行＋自動連結（不允許 HTML，避免被插入惡意程式）
+  function richText(t) {
+    return esc(t || '').replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .split(/\n{2,}/).map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`).join('');
+  }
+
+  async function viewCourse(p, id) {
+    const s = await api.session(p, id);
+    const back = `#/p/${encodeURIComponent(p.slug)}`;
+    if (!s) return shell(`<div class="wrap" style="padding:30px 18px"><div class="empty">找不到這堂課，可能已下架。</div><p><a href="${back}">← 回到課程首頁</a></p></div>`);
+    const d = dateParts(s.session_date);
+    const wk = '日一二三四五六'[new Date(s.session_date + 'T00:00:00').getDay()];
+    const L = SITE_LINKS[p.slug] || {};
+    const signup = s.signup_url || L.signup;
+    const ended = s.session_date < today();
+    return shell(`
+      <div class="wrap course-wrap">
+        <a class="link-btn" href="${back}">← ${esc(p.name)}</a>
+        ${s.poster_url ? `<img class="course-poster" src="${esc(s.poster_url)}" alt="${esc(s.title)}">` : ''}
+        <div class="card course-card">
+          <div class="course-tags">${s.session_type ? `<span class="pill pill-green">${esc(s.session_type)}</span>` : ''}${s.region ? `<span class="pill pill-gray">${esc(s.region)}</span>` : ''}${ended ? '<span class="pill pill-gray">已結束</span>' : ''}</div>
+          <h1>${esc(s.title)}</h1>
+          ${s.summary ? `<p class="course-summary">${esc(s.summary)}</p>` : ''}
+          <div class="course-facts">
+            <div><span class="k">📅 日期</span><span class="v">${esc(d.y)}/${d.m}/${d.d}（${wk}）${timeRange(s) ? ' ' + esc(timeRange(s)) : ''}</span></div>
+            ${s.lecturer ? `<div><span class="k">🎤 講師</span><span class="v">${esc(s.lecturer)}${s.lecturer_title ? `<br><small>${esc(s.lecturer_title)}</small>` : ''}</span></div>` : ''}
+            ${s.venue || s.region ? `<div><span class="k">📍 地點</span><span class="v">${esc(s.venue || s.region)}</span></div>` : ''}
+          </div>
+          ${!ended && signup ? `<a class="btn btn-green btn-block" href="${esc(signup)}" target="_blank" rel="noopener" style="margin-top:16px">我要報名 ↗</a>` : ''}
+          ${s.info_url ? `<a class="btn btn-line btn-block" href="${esc(s.info_url)}" target="_blank" rel="noopener" style="margin-top:10px">課程詳細介紹 ↗</a>` : ''}
+        </div>
+        ${s.content ? `<div class="card course-content"><h2>課程介紹</h2>${richText(s.content)}</div>` : ''}
+        <a class="btn btn-line btn-block" href="${back}" style="margin:18px 0 30px">看其他課程</a>
+      </div>`, { user: api.user() });
   }
 
   function tabOverview(p, d) {
@@ -689,6 +710,12 @@
         $app.innerHTML = loading();
         const html = await viewProjectHome(p);
         if (seq === renderSeq) $app.innerHTML = html;
+        return;
+      }
+      if (parts[2] === 'course') {
+        $app.innerHTML = loading();
+        const html = await viewCourse(p, parts[3]);
+        if (seq === renderSeq) { $app.innerHTML = html; const t = $app.querySelector('.course-card h1'); if (t) document.title = `${t.textContent}｜${p.name}`; }
         return;
       }
       if (!api.user()) {

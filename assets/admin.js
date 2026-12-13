@@ -13,6 +13,24 @@
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
+  const normPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (/^8869\d{8}$/.test(d)) d = '0' + d.slice(3); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
+  const normPw = (v) => { const t = String(v || '').trim(); return /^[a-z][0-9a-d]\d{8}$/i.test(t) ? t.toUpperCase() : t; };
+  function resizeImage(file, maxW, quality, out) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { reject(new Error('BAD_IMAGE')); return; }
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        if (out === 'dataurl') resolve(c.toDataURL('image/jpeg', quality)); else c.toBlob((b) => (b ? resolve(b) : reject(new Error('BAD_IMAGE'))), 'image/jpeg', quality);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('BAD_IMAGE')); };
+      img.src = url;
+    });
+  }
+
   function toast(text) {
     const t = document.createElement('div');
     t.className = 'toast'; t.textContent = text;
@@ -20,9 +38,11 @@
   }
   const errText = (e) => {
     const m = String(e?.message || e || '');
-    if (/Invalid login credentials/i.test(m)) return 'Email 或密碼錯誤。';
+    if (/Invalid login credentials/i.test(m)) return '帳號或密碼錯誤。';
     if (/FORBIDDEN|permission denied|row-level security/i.test(m)) return '這個帳號沒有管理權限。';
     if (/Failed to fetch|NetworkError/i.test(m)) return '網路連線異常，請確認網路後再試。';
+    if (/BAD_IMAGE/.test(m)) return '圖片格式不支援，請用 JPG、PNG 或 WebP';
+    if (/STORAGE_FULL/.test(m)) return '示範模式的瀏覽器空間已滿，請刪掉幾張宣傳圖片再試';
     if (/BAD_PHONE/.test(m)) return '手機號碼格式不對（09 開頭共 10 碼）';
     if (/BAD_NATIONAL_ID/.test(m)) return '身分證字號格式不對';
     if (/NATIONAL_ID_REQUIRED/.test(m)) return '新學員必須填身分證字號（當作初始密碼）';
@@ -42,12 +62,8 @@
     Object.assign(students[1], { full_name: '簡郡慧', phone: '12345678', email: '', school: '清華大學', department: '教育學系' });
     return {
       projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營' }],
-      sessions: [
-        { id: 's10', project_id: 'p1', session_date: t, start_time: '09:30', title: 'MBTI自我人格分析(上)', lecturer: '陳致遠 老師', region: '台北', session_type: '實務演練', checkin_open_until: null },
-        { id: 's11', project_id: 'p1', session_date: t, start_time: '13:30', title: 'MBTI自我人格分析(下)', lecturer: '陳致遠 老師', region: '台北', session_type: '實務演練', checkin_open_until: null },
-        { id: 's9', project_id: 'p1', session_date: '2026-11-29', start_time: '09:30', title: '團隊溝通與衝突管理', lecturer: '楊迺仁 老師', region: '台北', session_type: '實務演練', checkin_open_until: null },
-        { id: 's12', project_id: 'p1', session_date: '2027-01-10', start_time: '09:30', title: '台上表達實務技巧(上)', lecturer: '王東明 老師', region: '台北', session_type: '實務演練', checkin_open_until: null }
-      ],
+      get sessions() { return window.DEMO_STORE.fresh().sessions; },
+      get announcements() { return window.DEMO_STORE.fresh().announcements; },
       students,
       handouts: [
         { id: 'h1', project_id: 'p1', title: '20歲的人生不能30才開始', lecturer: '', file_size: 2183934, is_published: true },
@@ -67,12 +83,34 @@
     _user: null,
     async init() { try { this._user = JSON.parse(sessionStorage.getItem('demo_admin') || 'null'); } catch {} },
     user() { return this._user; },
-    async signIn(email) { await sleep(300); this._user = { id: 'admin', email }; try { sessionStorage.setItem('demo_admin', JSON.stringify(this._user)); } catch {} },
+    async signIn(id, pw) {
+      await sleep(300);
+      const a = window.DEMO_STORE.accounts.find((x) => x.phone === normPhone(id));
+      if (!a || normPw(pw) !== a.password) throw new Error('Invalid login credentials');
+      this._user = { id: 'admin', phone: a.phone, admin: !!a.admin, name: a.profile.full_name };
+      try { sessionStorage.setItem('demo_admin', JSON.stringify(this._user)); } catch {}
+    },
     async signOut() { this._user = null; try { sessionStorage.removeItem('demo_admin'); } catch {} },
-    async isAdmin() { return true; },
+    async isAdmin() { return !!this._user?.admin; },
+    async saveSession(row, id) {
+      const store = window.DEMO_STORE.fresh();
+      if (id) Object.assign(store.sessions.find((x) => x.id === id), row);
+      else store.sessions.push({ id: 'n' + Date.now(), checkin_open_until: null, info_url: null, ...row });
+      if (!window.DEMO_STORE.save()) throw new Error('STORAGE_FULL');
+    },
+    async deleteSession(id) { const store = window.DEMO_STORE.fresh(); store.sessions = store.sessions.filter((x) => x.id !== id); window.DEMO_STORE.save(); },
+    async uploadPoster(_slug, file) { return await resizeImage(file, 1000, 0.8, 'dataurl'); },
+    async newsList() { return this._newsSorted(); },
+    _newsSorted() { return window.DEMO_STORE.fresh().announcements.slice().sort((a, b) => String(b.published_on).localeCompare(String(a.published_on))); },
+    async saveNews(row, id) {
+      const store = window.DEMO_STORE.fresh();
+      if (id) Object.assign(store.announcements.find((x) => x.id === id), row);
+      else store.announcements.push({ id: 'a' + Date.now(), project_id: 'p1', is_published: true, ...row });
+      window.DEMO_STORE.save();
+    },
+    async deleteNews(id) { const store = window.DEMO_STORE.fresh(); store.announcements = store.announcements.filter((x) => x.id !== id); window.DEMO_STORE.save(); },
     async projects() { return demo.projects; },
     async sessions(pid) { return demo.sessions.filter((s) => s.project_id === pid).sort((a, b) => b.session_date.localeCompare(a.session_date)); },
-    async addSession(row) { const s = { id: 'n' + Date.now(), checkin_open_until: null, ...row }; demo.sessions.push(s); return s; },
     async students() { return demo.students; },
     async roster() {
       return demo.students.map((x) => ({ email: '', school: '示範大學', department: '企業管理系', ...x, birthday: null, address: null, enrolled_at: '2026-09-01' }));
@@ -110,8 +148,8 @@
       if (on && i < 0) list.push({ user_id: uid, attended_via: '補課', checked_at: new Date().toISOString() });
       if (!on && i >= 0) list.splice(i, 1);
     },
-    async open(sid, mins) { const s = demo.sessions.find((x) => x.id === sid); s.checkin_open_until = new Date(Date.now() + mins * 6e4).toISOString(); },
-    async close(sid) { demo.sessions.find((x) => x.id === sid).checkin_open_until = null; },
+    async open(sid, mins) { const s = demo.sessions.find((x) => x.id === sid); s.checkin_open_until = new Date(Date.now() + mins * 6e4).toISOString(); window.DEMO_STORE.save(); },
+    async close(sid) { demo.sessions.find((x) => x.id === sid).checkin_open_until = null; window.DEMO_STORE.save(); },
     async token(sid) {
       const s = demo.sessions.find((x) => x.id === sid);
       const slot = Math.floor(Date.now() / 20000);
@@ -128,12 +166,34 @@
     _user: null,
     async init() { const { data } = await sb.auth.getSession(); this._user = data.session?.user || null; },
     user() { return this._user; },
-    async signIn(email, password) { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; this._user = data.user; },
+    async signIn(id, password) {
+      // 帳號可輸入 Email，或學員帳號的手機號碼
+      const email = id.includes('@') ? id : `${normPhone(id)}@${C.LOGIN_EMAIL_DOMAIN || 'student.yang-college.com'}`;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: normPw(password) });
+      if (error) throw error; this._user = data.user;
+    },
     async signOut() { await sb.auth.signOut(); this._user = null; },
     async isAdmin() { return must(await sb.rpc('is_admin')) === true; },
     async projects() { return must(await sb.from('projects').select('id,slug,name').eq('portal_enabled', true).order('sort_order')); },
-    async sessions(pid) { return must(await sb.from('class_sessions').select('id,project_id,session_date,start_time,title,lecturer,region,session_type,checkin_open_until').eq('project_id', pid).order('session_date', { ascending: false }).order('start_time', { ascending: true })); },
-    async addSession(row) { return must(await sb.from('class_sessions').insert(row).select('id,project_id,session_date,start_time,title,lecturer,region,session_type,checkin_open_until').single()); },
+    async sessions(pid) { return must(await sb.from('class_sessions').select('id,project_id,session_date,start_time,end_time,title,lecturer,lecturer_title,region,session_type,venue,poster_url,summary,content,signup_url,info_url,is_published,checkin_open_until').eq('project_id', pid).order('session_date', { ascending: false }).order('start_time', { ascending: true })); },
+    async saveSession(row, id) {
+      if (id) must(await sb.from('class_sessions').update(row).eq('id', id));
+      else must(await sb.from('class_sessions').insert(row));
+    },
+    async deleteSession(id) { must(await sb.from('class_sessions').delete().eq('id', id)); },
+    async uploadPoster(slug, file) {
+      const blob = await resizeImage(file, 1600, 0.85, 'blob');
+      const path = `${slug}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from('media').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+    },
+    async newsList(pid) { return must(await sb.from('announcements').select('id,title,url,published_on,is_published').eq('project_id', pid).order('published_on', { ascending: false })); },
+    async saveNews(row, id) {
+      if (id) must(await sb.from('announcements').update(row).eq('id', id));
+      else must(await sb.from('announcements').insert(row));
+    },
+    async deleteNews(id) { must(await sb.from('announcements').delete().eq('id', id)); },
     async students(pid) {
       const rows = must(await sb.from('enrollments').select('user_id,student_no,status,profiles(full_name,login_phone)').eq('project_id', pid).neq('status', 'paused'));
       return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, full_name: r.profiles?.full_name || '(未填姓名)', phone: r.profiles?.login_phone || '' }))
@@ -207,10 +267,10 @@
       <p class="hint" style="margin:0 0 16px">只有管理員帳號可以使用。</p>
       <form class="form" id="f" novalidate>
         <div id="m">${msg}</div>
-        <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="email">帳號（手機號碼或 Email）</label><input id="email" autocomplete="username" required></div>
         <div class="field"><label for="pw">密碼</label><input id="pw" type="password" autocomplete="current-password" required></div>
         <button class="btn btn-primary btn-block" type="submit">登入</button>
-        ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式：輸入任意 Email 和密碼即可登入。</p>' : ''}
+        ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：<br>0911433360／N125549242（賴俊燐）<br>12345678／0000（簡郡慧）</p>' : ''}
       </form></div>`);
     const f = document.getElementById('f');
     f.addEventListener('submit', async (e) => {
@@ -240,38 +300,161 @@
     }).join('');
     $app.innerHTML = shell(`
       ${topToolbar()}
-      <h2 class="section-title">選擇要報到的場次</h2>
+      <h2 class="section-title">選擇要開放報到的場次</h2>
       ${rows ? `<div class="list">${rows}</div>` : '<div class="empty">這個專案還沒有場次</div>'}
-      <h2 class="section-title">新增場次</h2>
-      <form class="card form" id="addForm">
-        <div class="grid grid-2">
-          <div class="field"><label for="a_date">日期</label><input id="a_date" type="date" required value="${t}"></div>
-          <div class="field"><label for="a_time">開始時間</label><input id="a_time" type="time" value="09:30"></div>
-        </div>
-        <div class="field"><label for="a_title">課程名稱</label><input id="a_title" required placeholder="例如：台上表達實務技巧(上)"></div>
-        <div class="grid grid-2">
-          <div class="field"><label for="a_lect">講師</label><input id="a_lect" placeholder="例如：王東明 老師"></div>
-          <div class="field"><label for="a_region">地區</label><input id="a_region" placeholder="台北／台中／高雄／線上直播"></div>
-        </div>
-        <div class="field"><label for="a_type">活動類型</label><input id="a_type" placeholder="實務演練／大師講座"></div>
-        <button class="btn btn-green btn-block" type="submit">新增場次</button>
-      </form>`);
+      <p class="hint">要新增或修改課程，請到「課程資訊」。</p>`);
     bindTopToolbar();
-    document.getElementById('addForm').addEventListener('submit', async (e) => {
+  }
+
+  // ---------- 課程資訊（上架課程、最新消息）----------
+  const REGIONS = ['台北', '台中', '高雄', '線上直播'];
+  const TYPES = ['實務演練', '大師講座', '直播課', '工作坊'];
+  const sitePage = (hash) => new URL('./', location.href).href.replace(/[#?].*$/, '') + hash;
+  let editing = null;   // 正在編輯的課程（null＝列表）
+
+  async function viewCourses() {
+    stopPoll(); st.view = 'courses'; editing = null;
+    $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
+    await loadSessions();
+    const news = await api.newsList(st.pid);
+    const proj = st.projects.find((p) => p.id === st.pid);
+    const t = today();
+    const up = st.sessions.filter((x) => x.session_date >= t).sort((a, b) => (a.session_date + (a.start_time || '')).localeCompare(b.session_date + (b.start_time || '')));
+    const past = st.sessions.filter((x) => x.session_date < t).sort((a, b) => b.session_date.localeCompare(a.session_date));
+    const row = (x) => {
+      const [y, m, d] = x.session_date.split('-');
+      return `<button class="row sess-row course-row" data-act="course-edit" data-id="${esc(x.id)}">
+        <div class="date"><div class="m">${Number(m)}月</div><div class="d">${Number(d)}</div><div class="y">${esc(y)}</div></div>
+        <div class="body"><div class="title">${esc(x.title)}</div>
+          <div class="meta">${x.start_time ? `<span>${esc(String(x.start_time).slice(0, 5))}</span>` : ''}${x.lecturer ? `<span>${esc(x.lecturer)}</span>` : ''}${x.region ? `<span>${esc(x.region)}</span>` : ''}</div>
+          <div class="meta" style="margin-top:6px">${x.is_published === false ? '<span class="pill pill-gray">未上架</span>' : '<span class="pill pill-green">上架中</span>'}${x.poster_url ? '<span class="pill pill-gray">🖼 有宣傳圖</span>' : ''}${x.content ? '<span class="pill pill-gray">📝 有文案</span>' : ''}</div></div>
+        ${x.poster_url ? `<img class="c-thumb" src="${esc(x.poster_url)}" alt="">` : ''}
+      </button>`;
+    };
+    $app.innerHTML = shell(`
+      ${topToolbar()}
+      <div class="btn-row" style="justify-content:flex-start;margin:4px 0 6px">
+        <button class="btn btn-green" data-act="course-new">＋ 新增課程</button>
+        <a class="btn btn-line" href="${esc(sitePage('#/p/' + encodeURIComponent(proj?.slug || '')))}" target="_blank" rel="noopener">看前台課程首頁 ↗</a>
+      </div>
+      <h2 class="section-title">即將開課（${up.length}）</h2>
+      ${up.length ? `<div class="list">${up.map(row).join('')}</div>` : '<div class="empty">沒有即將開課的課程</div>'}
+      ${past.length ? `<details class="past" style="margin-top:14px"><summary>已結束的課程（${past.length}）</summary><div class="list" style="margin-top:10px">${past.map(row).join('')}</div></details>` : ''}
+
+      <h2 class="section-title">最新消息</h2>
+      <form class="card form" id="newsForm">
+        <div class="grid grid-2">
+          <div class="field"><label for="n_title">標題 *</label><input id="n_title" placeholder="例如：【公告】1/10 台北課程異動"></div>
+          <div class="field"><label for="n_url">連結</label><input id="n_url" placeholder="https://…（可留空）"></div>
+        </div>
+        <div class="field"><label for="n_date">日期</label><input id="n_date" type="date" value="${t}"></div>
+        <button class="btn btn-primary btn-block" type="submit">發布消息</button>
+      </form>
+      <div class="card" style="margin-top:12px">${news.map((n) => `<div class="stu"><div style="min-width:0"><div class="nm">${esc(n.title)}</div>
+          <div class="sub">${esc(n.published_on)}${n.url ? '｜有連結' : ''}${n.is_published === false ? '｜已下架' : ''}</div></div>
+          <div style="display:flex;gap:6px;flex:0 0 auto">
+            <button class="btn btn-line" data-act="news-toggle" data-id="${esc(n.id)}" data-on="${n.is_published === false ? '1' : '0'}">${n.is_published === false ? '上架' : '下架'}</button>
+            <button class="btn btn-red" data-act="news-del" data-id="${esc(n.id)}">刪除</button></div></div>`).join('') || '<div class="hint">還沒有消息</div>'}</div>`);
+    bindTopToolbar();
+    document.getElementById('newsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const v = (id) => document.getElementById(id).value.trim();
-      if (!v('a_date') || !v('a_title')) { toast('請填日期和課程名稱'); return; }
-      try {
-        await api.addSession({ project_id: st.pid, session_date: v('a_date'), start_time: v('a_time') || null, title: v('a_title'), lecturer: v('a_lect') || null, region: v('a_region') || null, session_type: v('a_type') || null });
-        toast('已新增場次'); await loadSessions(); viewSessions();
-      } catch (err) { toast(errText(err)); }
+      const title = document.getElementById('n_title').value.trim();
+      const url = document.getElementById('n_url').value.trim();
+      if (!title) { toast('請填消息標題'); return; }
+      if (url && !/^https?:\/\//.test(url)) { toast('連結要以 http:// 或 https:// 開頭'); return; }
+      try { await api.saveNews({ project_id: st.pid, title, url: url || null, published_on: document.getElementById('n_date').value || today() }); toast('已發布'); await viewCourses(); }
+      catch (err) { toast(errText(err)); }
     });
   }
+
+  function courseEditor(x) {
+    const v = (k) => esc(x?.[k] ?? '');
+    const isNew = !x;
+    editing = { id: x?.id || null, poster_url: x?.poster_url || null };
+    const proj = st.projects.find((p) => p.id === st.pid);
+    $app.innerHTML = shell(`
+      <div class="toolbar"><button class="link-btn" data-act="view-courses">← 回到課程列表</button></div>
+      <h1 style="font-size:24px;margin:4px 0 14px">${isNew ? '新增課程' : '編輯課程'}</h1>
+      <form class="form" id="cForm" novalidate>
+        <div id="cMsg" role="alert"></div>
+        <div class="grid grid-2 editor">
+          <div class="card form">
+            <h3 class="ed-h">基本資料</h3>
+            <label class="switch"><input type="checkbox" id="c_pub" ${x?.is_published === false ? '' : 'checked'}> 上架（前台看得到）</label>
+            <div class="field"><label for="c_title">課程名稱 *</label><input id="c_title" value="${v('title')}" placeholder="例如：台上表達實務技巧(上)"></div>
+            <div class="field"><label for="c_summary">一句話簡介</label><input id="c_summary" value="${v('summary')}" maxlength="60" placeholder="顯示在課程表上，60 字內"></div>
+            <div class="field"><label for="c_date">日期 *</label><input id="c_date" type="date" value="${v('session_date') || today()}"></div>
+            <div class="grid grid-2">
+              <div class="field"><label for="c_start">開始時間</label><input id="c_start" type="time" value="${esc(String(x?.start_time || '09:30').slice(0, 5))}"></div>
+              <div class="field"><label for="c_end">結束時間</label><input id="c_end" type="time" value="${esc(String(x?.end_time || '').slice(0, 5))}"></div>
+            </div>
+            <div class="grid grid-2">
+              <div class="field"><label for="c_region">地區</label><select id="c_region">${REGIONS.map((r) => `<option ${((x?.region) || '台北') === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+              <div class="field"><label for="c_type">活動類型</label><input id="c_type" list="typeList" value="${v('session_type') || '實務演練'}"><datalist id="typeList">${TYPES.map((t2) => `<option value="${t2}">`).join('')}</datalist></div>
+            </div>
+            <div class="field"><label for="c_venue">上課地點</label><input id="c_venue" value="${v('venue')}" placeholder="例如：台北市中正區○○路○號 3F 教室"></div>
+            <h3 class="ed-h">講師</h3>
+            <div class="grid grid-2">
+              <div class="field"><label for="c_lect">講師名稱</label><input id="c_lect" value="${v('lecturer')}" placeholder="例如：王東明 老師"></div>
+              <div class="field"><label for="c_ltitle">講師頭銜</label><input id="c_ltitle" value="${v('lecturer_title')}" placeholder="例如：京城創藝 創意行銷總監"></div>
+            </div>
+            <h3 class="ed-h">連結</h3>
+            <div class="field"><label for="c_signup">報名連結</label><input id="c_signup" value="${v('signup_url')}" placeholder="https://…（留空＝使用預設報名頁）"></div>
+            <div class="field"><label for="c_info">詳細介紹連結</label><input id="c_info" value="${v('info_url')}" placeholder="https://…（可留空）"></div>
+          </div>
+          <div class="card form">
+            <h3 class="ed-h">宣傳圖片</h3>
+            <div id="posterBox">${posterPreview(editing.poster_url)}</div>
+            <input id="c_poster" type="file" accept="image/jpeg,image/png,image/webp" style="padding:10px;border:1.5px dashed #cfd0dc;border-radius:12px">
+            <p class="hint" style="margin:0">JPG／PNG／WebP，會自動壓縮。建議橫式 1200×630 或直式海報。</p>
+            <h3 class="ed-h">行銷文案</h3>
+            <textarea id="c_content" rows="14" class="ed-text" placeholder="課程特色、你會學到什麼、適合誰…&#10;&#10;空一行＝分段；**文字**＝粗體；網址會自動變成連結">${v('content')}</textarea>
+          </div>
+        </div>
+        <div class="ed-actions">
+          <button class="btn btn-green" type="submit">${isNew ? '新增並儲存' : '儲存變更'}</button>
+          ${isNew ? '' : `<a class="btn btn-line" href="${esc(sitePage('#/p/' + encodeURIComponent(proj?.slug || '') + '/course/' + encodeURIComponent(x.id)))}" target="_blank" rel="noopener">預覽前台 ↗</a>
+          <button class="btn btn-red" type="button" data-act="course-del" data-id="${esc(x.id)}">刪除課程</button>`}
+        </div>
+      </form>`);
+    document.getElementById('c_poster').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const box = document.getElementById('posterBox');
+      if (f.size > 15 * 1048576) { toast('圖片太大（超過 15MB）'); return; }
+      box.innerHTML = '<div class="hint">圖片處理中…</div>';
+      try { editing.poster_url = await api.uploadPoster(proj?.slug || 'aitc', f); box.innerHTML = posterPreview(editing.poster_url); }
+      catch (err) { box.innerHTML = posterPreview(editing.poster_url); toast(errText(err)); }
+      e.target.value = '';
+    });
+    document.getElementById('cForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const g = (id) => document.getElementById(id).value.trim();
+      const m = document.getElementById('cMsg');
+      const urlOk = (u) => !u || /^https?:\/\//.test(u);
+      if (!g('c_title')) { m.innerHTML = '<div class="msg msg-err">課程名稱必填</div>'; window.scrollTo(0, 0); return; }
+      if (!g('c_date')) { m.innerHTML = '<div class="msg msg-err">日期必填</div>'; window.scrollTo(0, 0); return; }
+      if (!urlOk(g('c_signup')) || !urlOk(g('c_info'))) { m.innerHTML = '<div class="msg msg-err">連結要以 http:// 或 https:// 開頭</div>'; window.scrollTo(0, 0); return; }
+      const row = {
+        project_id: st.pid, is_published: document.getElementById('c_pub').checked,
+        title: g('c_title'), summary: g('c_summary') || null, session_date: g('c_date'),
+        start_time: g('c_start') || null, end_time: g('c_end') || null, region: g('c_region'), session_type: g('c_type') || null,
+        venue: g('c_venue') || null, lecturer: g('c_lect') || null, lecturer_title: g('c_ltitle') || null,
+        signup_url: g('c_signup') || null, info_url: g('c_info') || null,
+        poster_url: editing.poster_url || null, content: document.getElementById('c_content').value.trim() || null
+      };
+      const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+      try { await api.saveSession(row, editing.id); toast(editing.id ? '已儲存' : '已新增課程'); await viewCourses(); }
+      catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; window.scrollTo(0, 0); }
+    });
+    window.scrollTo(0, 0);
+  }
+  const posterPreview = (u) => (u ? `<img class="poster-prev" src="${esc(u)}" alt="宣傳圖片預覽"><button type="button" class="link-btn" data-act="poster-rm">移除圖片</button>` : '<div class="poster-empty">尚未上傳宣傳圖片</div>');
 
   function topToolbar() {
     return `<div class="toolbar">
         <select id="proj" aria-label="專案">${st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         <div class="seg">
+          <button class="${st.view === 'courses' ? 'on' : ''}" data-act="view-courses">課程資訊</button>
           <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>
           <button class="${st.view === 'students' ? 'on' : ''}" data-act="view-students">學員管理</button>
           <button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
@@ -282,12 +465,11 @@
   function bindTopToolbar() {
     document.getElementById('proj').addEventListener('change', async (e) => {
       st.pid = e.target.value;
-      if (st.view === 'students') { await viewStudents(); } else if (st.view === 'handouts') { await viewHandouts(); } else if (st.view === 'lessons') { await viewLessons(); } else { await loadSessions(); viewSessions(); }
+      if (st.view === 'courses') { await viewCourses(); } else if (st.view === 'students') { await viewStudents(); } else if (st.view === 'handouts') { await viewHandouts(); } else if (st.view === 'lessons') { await viewLessons(); } else { await loadSessions(); viewSessions(); }
     });
   }
 
   // ---------- 學員管理 ----------
-  const normPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (/^8869\d{8}$/.test(d)) d = '0' + d.slice(3); if (/^9\d{8}$/.test(d)) d = '0' + d; return d; };
   const CSV_COLS = ['手機', '身分證字號', '姓名', 'Email', '學校', '科系', '生日', '地址'];
   function toRpcRow(c, slug) {
     const bd = String(c[6] || '').trim().replace(/[/.]/g, '-');
@@ -637,6 +819,13 @@
       if (act === 'logout') { stopPoll(); await api.signOut(); viewLogin(); }
       else if (act === 'pick') { await openConsole(el.dataset.id); }
       else if (act === 'view-students') { await viewStudents(); }
+      else if (act === 'view-courses') { await viewCourses(); }
+      else if (act === 'course-new') { courseEditor(null); }
+      else if (act === 'course-edit') { courseEditor(st.sessions.find((x) => x.id === el.dataset.id)); }
+      else if (act === 'poster-rm') { editing.poster_url = null; document.getElementById('posterBox').innerHTML = posterPreview(null); }
+      else if (act === 'course-del') { if (!window.confirm('確定要刪除這堂課嗎？\n這堂課的出席紀錄也會一起刪除，無法復原。\n（只是暫時不想顯示的話，請改用「上架」開關。）')) return; await api.deleteSession(el.dataset.id); toast('已刪除'); await viewCourses(); }
+      else if (act === 'news-toggle') { await api.saveNews({ is_published: el.dataset.on === '1' }, el.dataset.id); await viewCourses(); }
+      else if (act === 'news-del') { if (!window.confirm('確定要刪除這則消息嗎？')) return; await api.deleteNews(el.dataset.id); await viewCourses(); }
       else if (act === 'stu-detail') { showStudentDetail(el.dataset.uid); }
       else if (act === 'stu-close') { document.getElementById('stuDetail').innerHTML = ''; }
       else if (act === 'csv-roster') {
