@@ -484,10 +484,16 @@
     const attended = d.sessions.filter((s) => map.has(s.id)).sort((a, b) => b.session_date.localeCompare(a.session_date));
     return `
       <div class="cls-head"><h2 class="section-title" style="margin:0">已出席 ${attended.length} 堂</h2>
-        ${attended.length ? '<button class="btn btn-line" data-act="att-pdf">⬇ 下載上課紀錄（PDF）</button>' : ''}</div>
+        ${attended.length && !IN_LINE ? '<button class="btn btn-line" data-act="att-pdf">⬇ 下載上課紀錄（PDF）</button>' : ''}</div>
+      ${attended.length && IN_LINE ? `<div class="msg msg-info line-tip">LINE 內無法下載 PDF，請改用手機瀏覽器開啟（開啟後需要再登入一次）。
+        <a class="btn btn-primary btn-block" href="${esc(externalUrl())}" style="margin-top:10px">用瀏覽器開啟，下載上課紀錄</a></div>` : ''}
       ${attended.length ? `<div class="list">${attended.map((s) => sessionRow(s, map.get(s.id))).join('')}</div>` : '<div class="empty">還沒有出席紀錄</div>'}
       <p class="hint" style="margin-top:16px">出席紀錄有誤，或直播課堂數尚未登記，請聯絡客服協助更正。</p>`;
   }
+
+  // LINE 內建瀏覽器不能列印／下載：網址加 openExternalBrowser=1 會改用手機的預設瀏覽器開啟
+  const IN_LINE = /\bLine\//i.test(navigator.userAgent);
+  const externalUrl = () => { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); return u.href; };
 
   // 上課紀錄 PDF：產生一頁 A4 版面，用瀏覽器「列印 → 儲存為 PDF」
   function printAttendance(p, d) {
