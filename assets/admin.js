@@ -62,6 +62,9 @@
     ].map(([user_id, full_name, student_no], i) => ({ user_id, full_name, student_no, phone: '09' + String(11000000 + i * 1234567).padStart(8, '0') }));
     Object.assign(students[0], { full_name: '簡郡慧', phone: '12345678', email: '', school: '清華大學', department: '教育學系' });
     students.push({ user_id: 'u9', full_name: '賴俊燐', student_no: null, phone: '0911433360', email: 'oth.1123junlin@gmail.com', school: '高雄應用科技大學', department: '機械工程系' });
+    students.push({ user_id: 'u10', full_name: '吳正淳', student_no: null, phone: '0922310001', email: '', school: '台大', department: '化工' },
+      { user_id: 'u11', full_name: '孫培嚴', student_no: null, phone: '0922310002', email: '', school: '高科大', department: '化工' },
+      { user_id: 'u12', full_name: '鄭文景', student_no: null, phone: '0922310003', email: '', school: '景文科大', department: '機械系' });
     return {
       projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營', tuition_fee: 9800, fee_label: '兩年' }],
       get sessions() { return window.DEMO_STORE.fresh().sessions; },
@@ -83,7 +86,10 @@
         ['u3', '全額', 9800, '2026-09-05', '刷卡', '', '邱玉珠'],
         ['u5', '訂金', 300, '2026-12-13', '現金', '', '邱玉珠'],
         ['u6', '訂金', 300, '2026-10-01', '匯款', '55301', '簡郡慧'], ['u6', '其他', 4000, '2026-11-01', '匯款', '55301', '簡郡慧'],
-        ['u8', '全額', 9800, '2026-09-01', '匯款', '70412', '楊智為']
+        ['u8', '全額', 9800, '2026-09-01', '匯款', '70412', '楊智為'],
+        ['u10', '訂金', 300, '2026-12-14', '匯款', '31007', '簡郡慧'],
+        ['u11', '全額', 9800, '2026-12-01', '匯款', '42118', '邱玉珠'],
+        ['u12', '訂金', 300, '2026-11-20', '現金', '', '簡郡慧'], ['u12', '尾款', 9500, '2026-12-05', '匯款', '66520', '邱玉珠']
       ].map(([user_id, item, amount, paid_on, method, last5, by], i) => ({ id: 'pay' + i, user_id, project_id: 'p1', item, amount, paid_on, method, account_last5: last5 || null, note: item === '其他' ? '分期第 2 期' : null, created_name: by, created_at: paid_on + 'T10:00:00+08:00', updated_name: null, updated_at: null })),
       staff: [{ user_id: 'admin1', full_name: '楊智為', phone: '12345678', role: 'admin' }, { user_id: 'st1', full_name: '簡郡慧', phone: '12345678', role: 'staff' }, { user_id: 'st2', full_name: '邱玉珠', phone: '12345678', role: 'staff' }]
     };
