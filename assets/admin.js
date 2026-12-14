@@ -47,6 +47,7 @@
     if (/BAD_NATIONAL_ID/.test(m)) return '身分證字號格式不對';
     if (/NATIONAL_ID_REQUIRED/.test(m)) return '新學員必須填身分證字號（當作初始密碼）';
     if (/NAME_REQUIRED/.test(m)) return '姓名必填';
+    if (/ALREADY_OTHER_REGION/.test(m)) return '這位學員今天這堂課已經在其他地區報到過，同一堂課只能報到一次';
     if (/IS_ADMIN/.test(m)) return '這個手機號碼是管理員帳號，不能改成助教';
     if (/PHONE_NOT_FOUND/.test(m)) return '找不到這個手機號碼的帳號';
     return '發生錯誤：' + m;
@@ -118,7 +119,7 @@
       if (id) Object.assign(demo.payments.find((x) => x.id === id), row, { updated_name: me, updated_at: new Date().toISOString() });
       else demo.payments.push({ id: 'pay' + Date.now(), ...row, created_name: me, created_at: new Date().toISOString(), updated_name: null, updated_at: null });
     },
-    async deletePayment(id) { if (this._user?.role !== 'admin') throw new Error('FORBIDDEN'); demo.payments = demo.payments.filter((x) => x.id !== id); },
+    async deletePayment(id) { demo.payments = demo.payments.filter((x) => x.id !== id); },
     async staffList() { return demo.staff; },
     async setStaff(phone, name, _nid, on) {
       await sleep(150);
@@ -180,6 +181,11 @@
     },
     async attendance(sid) { return demo.attendance[sid] || []; },
     async mark(sid, uid, on) {
+      if (on) {
+        const me = demo.sessions.find((x) => x.id === sid);
+        const dup = demo.sessions.some((x) => x.id !== sid && x.session_date === me.session_date && x.title === me.title && (demo.attendance[x.id] || []).some((a) => a.user_id === uid));
+        if (dup) throw new Error('ALREADY_OTHER_REGION');
+      }
       const list = demo.attendance[sid] = demo.attendance[sid] || [];
       const i = list.findIndex((a) => a.user_id === uid);
       if (on && i < 0) list.push({ user_id: uid, attended_via: '補課', checked_at: new Date().toISOString() });
@@ -338,10 +344,17 @@
   }
 
   // ---------- 場次列表 ----------
+  // 這台電腦選的地區會記住（例如高雄現場的電腦一直停在「高雄」）
+  const loadRegion = () => { try { return localStorage.getItem('yc_admin_region') || ''; } catch { return ''; } };
+  const saveRegion = (r) => { try { localStorage.setItem('yc_admin_region', r); } catch {} };
   function viewSessions() {
     stopPoll();
     const t = today();
-    const rows = st.sessions.map((s) => {
+    if (st.region === undefined) st.region = loadRegion();
+    const regions = [...new Set([...REGIONS, ...st.sessions.map((x) => x.region).filter(Boolean)])];
+    if (st.region && !regions.includes(st.region)) st.region = '';
+    const shown = st.sessions.filter((x) => !st.region || x.region === st.region);
+    const rows = shown.map((s) => {
       const open = s.checkin_open_until && new Date(s.checkin_open_until) > new Date();
       const [y, m, d] = s.session_date.split('-');
       return `<button class="row sess-row ${s.session_date === t ? 'today' : ''}" data-act="pick" data-id="${esc(s.id)}">
@@ -353,8 +366,11 @@
     }).join('');
     $app.innerHTML = shell(`
       ${topToolbar()}
-      <h2 class="section-title">選擇要開放報到的場次</h2>
-      ${rows ? `<div class="list">${rows}</div>` : '<div class="empty">這個專案還沒有場次</div>'}
+      <div class="seg region-seg" aria-label="地區">
+        ${['', ...regions].map((r) => `<button class="${st.region === r ? 'on' : ''}" data-act="region" data-r="${esc(r)}">${r ? esc(r) : '全部地區'}</button>`).join('')}
+      </div>
+      <h2 class="section-title">選擇要開放報到的場次${st.region ? `（${esc(st.region)}）` : ''}</h2>
+      ${rows ? `<div class="list">${rows}</div>` : `<div class="empty">${st.region ? `${esc(st.region)}沒有場次` : '這個專案還沒有場次'}</div>`}
       <p class="hint">要新增或修改課程，請到「課程資訊」。</p>`);
     bindTopToolbar();
   }
@@ -507,12 +523,12 @@
     return `<div class="toolbar">
         <select id="proj" aria-label="專案">${st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         <div class="seg">
-          ${isAdmin() ? `<button class="${st.view === 'courses' ? 'on' : ''}" data-act="view-courses">課程資訊</button>
-          <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>` : ''}
+          <button class="${st.view === 'courses' ? 'on' : ''}" data-act="view-courses">課程資訊</button>
+          <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>
           <button class="${st.view === 'students' ? 'on' : ''}" data-act="view-students">學員管理</button>
           <button class="${st.view === 'payments' ? 'on' : ''}" data-act="view-payments">繳費管理</button>
-          ${isAdmin() ? `<button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
-          <button class="${st.view === 'lessons' ? 'on' : ''}" data-act="view-lessons">線上課程</button>` : ''}
+          <button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
+          <button class="${st.view === 'lessons' ? 'on' : ''}" data-act="view-lessons">線上課程</button>
         </div>
       </div>`;
   }
@@ -721,7 +737,7 @@
         ${by ? `<div class="sub">${by}</div>` : ''}</div>
       <div style="display:flex;gap:6px;flex:0 0 auto">
         <button class="btn btn-line" data-act="pay-edit" data-id="${esc(y.id)}">修改</button>
-        ${isAdmin() ? `<button class="btn btn-red" data-act="pay-del" data-id="${esc(y.id)}">刪除</button>` : ''}
+        <button class="btn btn-red" data-act="pay-del" data-id="${esc(y.id)}">刪除</button>
       </div></div>`;
   }
 
@@ -858,7 +874,7 @@
           <div class="card">${recent.map((y) => `<button class="stu stu-btn" data-act="stu-detail" data-uid="${esc(y.user_id)}">
               <div style="min-width:0"><div class="nm">${esc(byId[y.user_id]?.full_name || '(已移除的學員)')}　${esc(y.item)} ${money(y.amount)}</div>
               <div class="sub">${esc(y.paid_on)}｜${esc(y.method)}${y.created_name ? '｜' + esc(y.created_name) + ' 登記' : ''}</div></div></button>`).join('') || '<div class="hint">還沒有繳費紀錄</div>'}</div>
-          ${isAdmin() ? '<h2 class="section-title">助教帳號</h2><div id="staffBox" class="card"><div class="hint">載入中…</div></div>' : ''}
+          ${isOwner() ? '<h2 class="section-title">助教帳號</h2><div id="staffBox" class="card"><div class="hint">載入中…</div></div>' : ''}
         </div>
       </div>`);
     bindTopToolbar();
@@ -873,7 +889,7 @@
     };
     st.drawPayList = draw;
     pq.addEventListener('input', draw); draw();
-    if (isAdmin()) drawStaff();
+    if (isOwner()) drawStaff();
   }
 
   async function drawStaff() {
@@ -890,7 +906,7 @@
             <div class="field"><label for="t_name">姓名</label><input id="t_name"></div>
           </div>
           <div class="field"><label for="t_id">身分證字號（初始密碼）</label><input id="t_id" autocapitalize="characters" placeholder="新帳號必填；已是學員可留空"></div>
-          <p class="hint" style="margin:0">助教可以：新增學員、登記與修改繳費、查詢出席。不能刪除繳費紀錄，也不能改課程與報到設定。</p>
+          <p class="hint" style="margin:0">助教的後台權限和管理員相同；只有管理員能開通或停用助教帳號。</p>
           <button class="btn btn-primary btn-block" type="submit">開通助教帳號</button>
         </form>`;
       document.getElementById('staffForm').addEventListener('submit', async (e) => {
@@ -1027,7 +1043,7 @@
       $app.innerHTML = `<div class="projector">
         <button class="btn-ghost p-close" data-act="proj-off">關閉投影模式</button>
         <h2>${esc(s.title)}</h2>
-        <div class="p-sub">${esc(s.session_date)}${s.lecturer ? `｜${esc(s.lecturer)}` : ''}</div>
+        <div class="p-sub">${s.region ? `【${esc(s.region)}】` : ''}${esc(s.session_date)}${s.lecturer ? `｜${esc(s.lecturer)}` : ''}</div>
         <div class="qr">${qrSvg(checkinUrl(s.id, tok.token))}</div>
         <div class="p-count">已報到 <strong>${tok.count}</strong> 人</div>
         <div class="p-hint">打開手機相機掃描 QR Code，登入後自動完成報到</div>
@@ -1172,6 +1188,7 @@
       else if (act === 'ho-toggle') { await api.setHandoutPublished(el.dataset.id, el.dataset.on === '1'); await viewHandouts(); }
       else if (act === 'ho-del') { if (!window.confirm('確定要刪除這份講義嗎？學員將無法再下載。')) return; await api.deleteHandout(el.dataset.id); await viewHandouts(); toast('已刪除'); }
       else if (act === 'view-sessions') { await navTo('sessions'); }
+      else if (act === 'region') { st.region = el.dataset.r; saveRegion(st.region); viewSessions(); }
       else if (act === 'back') { st.sid = null; await loadSessions(); viewSessions(); }
       else if (act === 'open') { el.disabled = true; await api.open(st.sid, Number(document.getElementById('mins').value)); await refreshConsole(true); toast('已開放報到'); }
       else if (act === 'close') { if (!window.confirm('確定要結束報到嗎？結束後學員就不能再掃碼。')) return; await api.close(st.sid); st.projector = false; await refreshConsole(true); toast('已結束報到'); }
@@ -1197,7 +1214,8 @@
       <div class="form">${list.map((p, i) => `<button class="btn ${p.role === 'admin' ? 'btn-primary' : 'btn-line'} btn-block" data-act="persona" data-i="${i}">${esc(p.name)}（${p.role === 'admin' ? '管理員' : '助教'}）</button>`).join('')}</div>
     </div>`);
   }
-  const isAdmin = () => st.role === 'admin';
+  const isAdmin = () => st.role === 'admin' || st.role === 'staff';   // 可以用後台（管理員、助教權限相同）
+  const isOwner = () => st.role === 'admin';                          // 只有管理員：控管助教帳號
 
   async function boot() {
     st.projects = await api.projects();
@@ -1216,13 +1234,12 @@
     handouts: () => viewHandouts(),
     lessons: () => viewLessons()
   };
-  const STAFF_VIEWS = ['students', 'payments'];
-  const canView = (v) => !!ROUTES[v] && (isAdmin() || STAFF_VIEWS.includes(v));
+  const canView = (v) => !!ROUTES[v] && isAdmin();
   const hashView = () => (location.hash.match(/^#\/([a-z]+)/) || [])[1] || '';
   async function route() {
     let v = hashView();
     if (!canView(v)) {
-      v = isAdmin() ? 'sessions' : 'payments';
+      v = 'sessions';
       history.replaceState(null, '', '#/' + v);
     }
     await ROUTES[v]();

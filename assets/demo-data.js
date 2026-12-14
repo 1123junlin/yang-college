@@ -5,7 +5,7 @@
 // 正式接上 Supabase 後，這個檔案不會被用到。
 // =========================================================
 window.DEMO_STORE = (() => {
-  const KEY = 'yc_demo_content_v2';
+  const KEY = 'yc_demo_content_v3';
   const SIGNUP = 'http://www.i-talent.com.tw/files/11-1005-338.php';
 
   // 測試帳號（假資料）：三人共用一組帳密 12345678／0000
@@ -27,6 +27,8 @@ window.DEMO_STORE = (() => {
     signup_url: SIGNUP, info_url: null, is_published: true, checkin_open_until: null
   });
 
+  // 同一堂課在其他地區同時開課（示範三地同步）
+  const R = (base, id, region) => ({ ...base, id, region });
   const defaults = () => ({
     sessions: [
       S('s1', '2026-11-15', '09:30', '12:30', '創意思考與提案技巧(上)', '吳佳臻 老師', '台灣青年社會服務推展協會講師', '實務演練'),
@@ -43,7 +45,8 @@ window.DEMO_STORE = (() => {
       S('s15', '2027-01-24', '13:30', '16:30', '表達能力理論與技巧(下)', '楊迺仁 老師', '世新大學口語傳播系 講師', '大師講座'),
       S('s16', '2027-02-14', '09:30', '12:30', 'KPI目標管理實務(上)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師', '職涯財富教練', '實務演練'),
       S('s17', '2027-02-14', '13:30', '16:30', 'KPI目標管理實務(下)－掌握KPI邏輯，累積你的職場競爭力', '吳思慧 老師', '職涯財富教練', '實務演練')
-    ],
+    ].flatMap((x) => (['s10', 's11', 's12', 's13'].includes(x.id)
+      ? [x, R(x, x.id + 'tc', '台中'), R(x, x.id + 'ks', '高雄')] : [x])),
     announcements: [
       { id: 'a1', project_id: 'p1', title: '【最新公告】AI新世代未來企業人才培訓營 2026年9月-2027年2月全台課程表', url: 'https://www.i-talent.com.tw/files/11-1005-374.php', published_on: '2026-07-10', is_published: true },
       { id: 'a2', project_id: 'p1', title: '【公告】11/15(日)台北課程異動訊息', url: 'https://www.i-talent.com.tw/files/11-1005-306.php', published_on: '2026-10-27', is_published: true },

@@ -90,3 +90,5 @@
   .topbar .user .btn-ghost { min-height: 34px; padding: 2px 10px; font-size: 14px; }
   .role-tag { font-size: 13px; padding: 3px 10px; }
 }
+.region-seg { margin: 4px 0 0; }
+@media (max-width: 719px) { .region-seg { display: grid; grid-template-columns: repeat(3, 1fr); } }

@@ -86,6 +86,8 @@
       await sleep(500);
       const acct = this._acct(phone);
       const sess = demoData.sessions.find((x) => x.id === sid) || demoData.sessions[6];
+      const other = acct.attendance.some((a) => { const o = demoData.sessions.find((x) => x.id === a.session_id); return o && o.id !== sess.id && o.session_date === sess.session_date && o.title === sess.title; });
+      if (other) throw new Error('ALREADY_OTHER_REGION');
       const already = acct.attendance.some((a) => a.session_id === sess.id);
       if (!already) acct.attendance.push({ session_id: sess.id, attended_via: '現場' });
       return { status: already ? 'already' : 'ok', project_slug: 'aitc', full_name: acct.profile.full_name, title: sess.title, session_date: sess.session_date, checked_at: new Date().toISOString(), total: acct.attendance.length };
@@ -175,6 +177,7 @@
     if (/Failed to fetch|NetworkError/i.test(m)) return '網路連線異常，請確認網路後再試。';
     if (/CHECKIN_CLOSED/.test(m)) return '目前不在報到時間，請向現場工作人員確認。';
     if (/TOKEN_EXPIRED/.test(m)) return 'QR Code 已過期，請重新掃描投影幕上最新的 QR Code。';
+    if (/ALREADY_OTHER_REGION/.test(m)) return '你今天這堂課已經在其他地區報到過了，同一堂課只能報到一次。有問題請向現場工作人員確認。';
     if (/NOT_ENROLLED/.test(m)) return '你的帳號沒有加入這個課程，請向現場工作人員確認。';
     if (/SESSION_NOT_FOUND/.test(m)) return '找不到這堂課，請重新掃描 QR Code。';
     return '發生錯誤，請稍後再試，或聯絡客服。';
@@ -476,13 +479,38 @@
       ${upcoming.length ? `<div class="list">${upcoming.map((s) => sessionRow(s)).join('')}</div>` : '<div class="empty">目前沒有排定的課程</div>'}`;
   }
 
-  function tabClasses(d) {
+  function tabClasses(p, d) {
     const map = new Map(d.attendance.map((a) => [a.session_id, a.attended_via]));
     const attended = d.sessions.filter((s) => map.has(s.id)).sort((a, b) => b.session_date.localeCompare(a.session_date));
     return `
-      <h2 class="section-title">已出席 ${attended.length} 堂</h2>
+      <div class="cls-head"><h2 class="section-title" style="margin:0">已出席 ${attended.length} 堂</h2>
+        ${attended.length ? '<button class="btn btn-line" data-act="att-pdf">⬇ 下載上課紀錄（PDF）</button>' : ''}</div>
       ${attended.length ? `<div class="list">${attended.map((s) => sessionRow(s, map.get(s.id))).join('')}</div>` : '<div class="empty">還沒有出席紀錄</div>'}
       <p class="hint" style="margin-top:16px">出席紀錄有誤，或直播課堂數尚未登記，請聯絡客服協助更正。</p>`;
+  }
+
+  // 上課紀錄 PDF：產生一頁 A4 版面，用瀏覽器「列印 → 儲存為 PDF」
+  function printAttendance(p, d) {
+    const map = new Map(d.attendance.map((a) => [a.session_id, a.attended_via]));
+    const list = d.sessions.filter((s) => map.has(s.id)).sort((a, b) => (a.session_date + (a.start_time || '')).localeCompare(b.session_date + (b.start_time || '')));
+    const pr = d.profile || {};
+    const req = p.required_sessions;
+    const t = today();
+    document.getElementById('printArea')?.remove();
+    const el = document.createElement('div');
+    el.id = 'printArea';
+    el.innerHTML = `<div class="pa-head"><div class="pa-org">${esc(C.ORG?.name || C.SITE_NAME)}</div><h1>上課紀錄</h1><div class="pa-proj">${esc(p.name)}</div></div>
+      <table class="pa-info"><tr><th>學員姓名</th><td>${esc(pr.full_name || '')}</td><th>學校科系</th><td>${esc([pr.school, pr.department].filter(Boolean).join(' '))}</td></tr>
+        <tr><th>已出席</th><td><strong>${list.length}</strong> 堂${req ? `（結業需 ${req} 堂）` : ''}</td><th>列印日期</th><td>${esc(t)}</td></tr></table>
+      <table class="pa-list"><colgroup><col style="width:6%"><col style="width:14%"><col style="width:15%"><col><col style="width:14%"><col style="width:8%"><col style="width:8%"></colgroup><thead><tr><th>#</th><th>日期</th><th>時間</th><th>課程名稱</th><th>講師</th><th>地區</th><th>方式</th></tr></thead>
+        <tbody>${list.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.session_date)}</td><td>${esc(timeRange(s))}</td><td>${esc(s.title)}</td><td>${esc(s.lecturer || '')}</td><td>${esc(s.region || '')}</td><td>${esc(map.get(s.id) || '')}</td></tr>`).join('')}</tbody></table>
+      <p class="pa-foot">本紀錄由學員學習平台產生，內容以系統登記為準；如有疑問請洽 ${esc(C.ORG?.email || '')}</p>`;
+    document.body.appendChild(el);
+    const oldTitle = document.title;
+    document.title = `上課紀錄_${pr.full_name || ''}_${t.replace(/-/g, '')}`;   // 存成 PDF 時的預設檔名
+    const done = () => { document.title = oldTitle; el.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => window.print(), 50);
   }
 
   function tabCerts(d) {
@@ -572,7 +600,7 @@
     if (!TABS.some(([k]) => k === tab)) tab = 'overview';
     const body = {
       overview: () => tabOverview(p, d),
-      classes: () => tabClasses(d),
+      classes: () => tabClasses(p, d),
       certs: () => tabCerts(d),
       videos: () => tabVideos(d, sub),
       handouts: () => tabHandouts(d),
@@ -752,6 +780,11 @@
         if (url) location.href = url; else toast('示範模式：正式上線後，這裡會下載講義 PDF');
       } catch (e) { toast(errText(e)); }
       el.disabled = false;
+    }
+    else if (act === 'att-pdf') {
+      if (!cache?.data) return;
+      const p = await api.project(parts[1]);
+      if (p) { toast('在列印畫面選「儲存為 PDF」即可下載'); printAttendance(p, cache.data); }
     }
     else if (act === 'cert') {
       el.disabled = true;
