@@ -24,6 +24,7 @@ supabase/06_handouts.sql      電子講義（執行一次）
 supabase/07_public_info.sql   課程首頁公開資訊：課程表、最新消息（執行一次）
 supabase/08_course_content.sql 課程上架：宣傳圖片、行銷文案、報名連結、講師頭銜、地點（執行一次）
 supabase/09_payments.sql      繳費紀錄、課程費用、助教帳號（執行一次）
+supabase/10_checkin_regions.sql 多地同時開課：同一堂課只能報到一次（執行一次）
 assets/demo-data.js           示範模式的測試帳號、課程表（正式上線後不會用到）
 CNAME                 自訂網域 yang-college.com
 ```
@@ -36,7 +37,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql`、`09_payments.sql` → 各按一次 Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql`、`09_payments.sql`、`10_checkin_regions.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -88,8 +89,9 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 
 **助教帳號**（管理員在 admin.html →「繳費管理」最下方開通）
 - 帳號＝助教手機號碼、初始密碼＝身分證字號，登入 admin.html
-- 助教可以：新增學員、登記與**修改**繳費、查詢出席與繳費狀況、匯出 CSV
-- 助教不能：刪除繳費紀錄、改課程／報到／講義／影片（只有管理員可以）
+- 助教的後台權限**和管理員完全相同**（課程、報到、學員、繳費、講義、影片都能管理）
+- 管理員只多一件事：**開通／停用助教帳號**（以及在資料庫查看繳費修改紀錄 `payment_logs`）
+- 助教不能把自己或別人改成管理員，也不能重設管理員或其他助教的密碼
 - 停用：同一個區塊按「停用」，帳號會變回一般學員
 
 **每天新增報名**
@@ -104,6 +106,24 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 **安全**
 - 繳費資料只有管理員和助教看得到，學員登入看不到、外人更看不到
 - 每筆紀錄自動記錄登記人與最後修改人（無法從網頁偽造）；每次修改、刪除前的內容都保存在 `payment_logs`（只有管理員能查）
+
+## 後台網址
+
+每個分頁都有自己的網址，重新整理會停在同一頁，也可以加書籤：
+`admin.html#/courses`（課程資訊）、`#/sessions`（場次報到）、`#/students`（學員管理）、`#/payments`（繳費管理）、`#/handouts`（電子講義）、`#/lessons`（線上課程）
+
+## 學員下載上課紀錄
+
+學員登入 →「上課紀錄」→「下載上課紀錄（PDF）」→ 在列印畫面選「儲存為 PDF」。
+內容：姓名、學校科系、已出席堂數（與結業堂數）、每堂課的日期、時間、課程、講師、地區、報到方式。
+（LINE 內建瀏覽器可能無法列印，請改用 Safari 或 Chrome 開啟。）
+
+## 台北、台中、高雄同時開課
+
+1. 「課程資訊」把同一堂課在各地區各建一次（課程名稱要一模一樣，地區選不同）
+2. 各地工作人員到「場次報到」，上方選自己的地區（這台電腦會記住），點今天的場次 → 開放報到 → 投影模式
+3. 投影畫面會顯示【地區】，避免投錯場次
+4. 同一位學員、同一天、同一門課，只能在一個地區報到一次；拿別的地區 QR Code 重複報到會被擋下，手動補登也一樣
 
 ## 五、實體課手機報到
 
