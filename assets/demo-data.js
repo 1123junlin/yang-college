@@ -8,14 +8,17 @@ window.DEMO_STORE = (() => {
   const KEY = 'yc_demo_content_v2';
   const SIGNUP = 'http://www.i-talent.com.tw/files/11-1005-338.php';
 
-  // 測試帳號（假資料）：可登入學員專區，也可登入行政後台上架課程
+  // 測試帳號（假資料）：三人共用一組帳密 12345678／0000
+  // 前台學員專區以「簡郡慧」顯示；登入行政後台時再選身分（楊智為＝管理員，簡郡慧、邱玉珠＝助教）
   const accounts = [
-    { phone: '0911433360', password: 'N125549242', admin: true,
-      profile: { full_name: '賴俊燐', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
-      attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']] },
     { phone: '12345678', password: '0000', admin: true,
+      personas: [{ name: '楊智為', role: 'admin' }, { name: '簡郡慧', role: 'staff' }, { name: '邱玉珠', role: 'staff' }],
       profile: { full_name: '簡郡慧', phone: '12345678', email: null, school: '清華大學', department: '教育學系', address: null, birthday: null },
-      attendance: [['s3', '現場'], ['s4', '現場']] }
+      attendance: [['s3', '現場'], ['s4', '現場']] },
+    // 學員帳號（只能登入前台學員專區）
+    { phone: '0911433360', password: 'N000000000', admin: false,
+      profile: { full_name: '賴俊燐', phone: '0911433360', email: 'oth.1123junlin@gmail.com', school: '高雄應用科技大學', department: '機械工程系', address: null, birthday: null },
+      attendance: [['s1', '現場'], ['s2', '現場'], ['s3', '現場'], ['s4', '現場'], ['s5', '補課'], ['s6', '現場']] }
   ].map((a) => ({ ...a, attendance: a.attendance.map(([session_id, attended_via]) => ({ session_id, attended_via })) }));
 
   const S = (id, date, start, end, title, lecturer, lecturer_title, type, summary) => ({

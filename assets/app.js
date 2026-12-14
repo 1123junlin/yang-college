@@ -272,7 +272,7 @@
             <input id="pw" name="pw" type="password" autocomplete="current-password" autocapitalize="characters" placeholder="例如 A123456789" required></div>
           <button class="btn btn-primary btn-block" type="submit">登入</button>
           <a class="link-btn" href="${p.slug ? `#/p/${encodeURIComponent(p.slug)}` : '#/'}">← 回到課程首頁</a>
-          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：<br>0911433360／N125549242（賴俊燐）<br>12345678／0000（簡郡慧）</p>' : ''}
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：12345678／0000</p>' : ''}
           <p class="hint" style="margin:0">忘記密碼或還沒開通帳號，請聯絡客服：${esc(C.ORG.email)}</p>
         </form>
       </div></div>`);
@@ -671,7 +671,7 @@
           <div id="ciMsg" role="alert"></div>
           ${phoneField()}
           <button class="btn btn-green btn-block" type="submit" style="font-size:19px">報到</button>
-          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試手機：0911433360 或 12345678</p>' : ''}
+          ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試手機：12345678</p>' : ''}
           <p class="hint" style="margin:0">報到後想查堂數、看線上課程，請到學員專區登入（帳號手機號碼、密碼身分證字號）。</p>
         </form>
       </div></div>`);

@@ -39,7 +39,7 @@
   const errText = (e) => {
     const m = String(e?.message || e || '');
     if (/Invalid login credentials/i.test(m)) return '帳號或密碼錯誤。';
-    if (/FORBIDDEN|permission denied|row-level security/i.test(m)) return '這個帳號沒有管理權限。';
+    if (/FORBIDDEN|permission denied|row-level security/i.test(m)) return '這個帳號沒有權限做這件事。';
     if (/Failed to fetch|NetworkError/i.test(m)) return '網路連線異常，請確認網路後再試。';
     if (/BAD_IMAGE/.test(m)) return '圖片格式不支援，請用 JPG、PNG 或 WebP';
     if (/STORAGE_FULL/.test(m)) return '示範模式的瀏覽器空間已滿，請刪掉幾張宣傳圖片再試';
@@ -47,6 +47,8 @@
     if (/BAD_NATIONAL_ID/.test(m)) return '身分證字號格式不對';
     if (/NATIONAL_ID_REQUIRED/.test(m)) return '新學員必須填身分證字號（當作初始密碼）';
     if (/NAME_REQUIRED/.test(m)) return '姓名必填';
+    if (/IS_ADMIN/.test(m)) return '這個手機號碼是管理員帳號，不能改成助教';
+    if (/PHONE_NOT_FOUND/.test(m)) return '找不到這個手機號碼的帳號';
     return '發生錯誤：' + m;
   };
 
@@ -58,10 +60,10 @@
       ['u4', '張雅婷', 'AITC-2026-007'], ['u5', '李承翰', 'AITC-2026-011'], ['u6', '黃詩涵', 'AITC-2026-013'],
       ['u7', '吳柏翰', 'AITC-2026-021'], ['u8', '劉家瑜', 'AITC-2026-024']
     ].map(([user_id, full_name, student_no], i) => ({ user_id, full_name, student_no, phone: '09' + String(11000000 + i * 1234567).padStart(8, '0') }));
-    Object.assign(students[0], { full_name: '賴俊燐', phone: '0911433360', email: 'lthmadara@gmail.com', school: '國立高雄應用科技大學', department: '機械工程系' });
-    Object.assign(students[1], { full_name: '簡郡慧', phone: '12345678', email: '', school: '清華大學', department: '教育學系' });
+    Object.assign(students[0], { full_name: '簡郡慧', phone: '12345678', email: '', school: '清華大學', department: '教育學系' });
+    students.push({ user_id: 'u9', full_name: '賴俊燐', student_no: null, phone: '0911433360', email: 'oth.1123junlin@gmail.com', school: '高雄應用科技大學', department: '機械工程系' });
     return {
-      projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營' }],
+      projects: [{ id: 'p1', slug: 'aitc', name: 'AI新世代未來企業人才培訓營', tuition_fee: 9800, fee_label: '兩年' }],
       get sessions() { return window.DEMO_STORE.fresh().sessions; },
       get announcements() { return window.DEMO_STORE.fresh().announcements; },
       students,
@@ -74,7 +76,16 @@
         { id: 'l1', project_id: 'p1', title: '楊智為老師專訪1－大學要參加社團嗎？', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=PJ9jCZRNnuE', is_published: true },
         { id: 'l2', project_id: 'p1', title: '高中生分科考前不焦慮，按照這三個步驟，讓你拿高分', description: 'AI新世代未來企業人才培訓營', video_url: 'https://www.youtube.com/watch?v=QRWUxuf8dGo', is_published: true }
       ],
-      attendance: { s10: [{ user_id: 'u2', attended_via: '現場', checked_at: new Date(Date.now() - 6e5).toISOString() }] }
+      attendance: { s10: [{ user_id: 'u2', attended_via: '現場', checked_at: new Date(Date.now() - 6e5).toISOString() }] },
+      payments: [
+        ['u1', '訂金', 300, '2026-09-02', '匯款', '12345', '簡郡慧'], ['u1', '尾款', 9500, '2026-09-20', '匯款', '12345', '邱玉珠'],
+        ['u2', '訂金', 300, '2026-12-10', '匯款', '88021', '簡郡慧'],
+        ['u3', '全額', 9800, '2026-09-05', '刷卡', '', '邱玉珠'],
+        ['u5', '訂金', 300, '2026-12-13', '現金', '', '邱玉珠'],
+        ['u6', '訂金', 300, '2026-10-01', '匯款', '55301', '簡郡慧'], ['u6', '其他', 4000, '2026-11-01', '匯款', '55301', '簡郡慧'],
+        ['u8', '全額', 9800, '2026-09-01', '匯款', '70412', '楊智為']
+      ].map(([user_id, item, amount, paid_on, method, last5, by], i) => ({ id: 'pay' + i, user_id, project_id: 'p1', item, amount, paid_on, method, account_last5: last5 || null, note: item === '其他' ? '分期第 2 期' : null, created_name: by, created_at: paid_on + 'T10:00:00+08:00', updated_name: null, updated_at: null })),
+      staff: [{ user_id: 'admin1', full_name: '楊智為', phone: '12345678', role: 'admin' }, { user_id: 'st1', full_name: '簡郡慧', phone: '12345678', role: 'staff' }, { user_id: 'st2', full_name: '邱玉珠', phone: '12345678', role: 'staff' }]
     };
   })();
 
@@ -87,11 +98,30 @@
       await sleep(300);
       const a = window.DEMO_STORE.accounts.find((x) => x.phone === normPhone(id));
       if (!a || normPw(pw) !== a.password) throw new Error('Invalid login credentials');
-      this._user = { id: 'admin', phone: a.phone, admin: !!a.admin, name: a.profile.full_name };
+      this._user = { id: 'admin', phone: a.phone, admin: !!a.admin, name: a.profile.full_name, role: a.personas ? null : (a.admin ? 'admin' : 'student'), personas: a.personas || null };
       try { sessionStorage.setItem('demo_admin', JSON.stringify(this._user)); } catch {}
     },
+    needPersona() { return !!this._user?.personas && !this._user.role; },
+    setPersona(p) { Object.assign(this._user, { role: p.role, name: p.name }); try { sessionStorage.setItem('demo_admin', JSON.stringify(this._user)); } catch {} },
+    async role() { return this._user?.role || null; },
+    myName() { return this._user?.name || ''; },
+    async payments(pid) { return demo.payments.filter((x) => x.project_id === pid); },
+    async savePayment(row, id) {
+      await sleep(150);
+      const me = this.myName();
+      if (id) Object.assign(demo.payments.find((x) => x.id === id), row, { updated_name: me, updated_at: new Date().toISOString() });
+      else demo.payments.push({ id: 'pay' + Date.now(), ...row, created_name: me, created_at: new Date().toISOString(), updated_name: null, updated_at: null });
+    },
+    async deletePayment(id) { if (this._user?.role !== 'admin') throw new Error('FORBIDDEN'); demo.payments = demo.payments.filter((x) => x.id !== id); },
+    async staffList() { return demo.staff; },
+    async setStaff(phone, name, _nid, on) {
+      await sleep(150);
+      const ex = demo.staff.find((x) => x.phone === phone && x.full_name === name);
+      if (ex?.role === 'admin') throw new Error('IS_ADMIN');
+      if (on && !ex) demo.staff.push({ user_id: 'st' + Date.now(), full_name: name, phone, role: 'staff' });
+      if (!on) demo.staff = demo.staff.filter((x) => x !== ex);
+    },
     async signOut() { this._user = null; try { sessionStorage.removeItem('demo_admin'); } catch {} },
-    async isAdmin() { return !!this._user?.admin; },
     async saveSession(row, id) {
       const store = window.DEMO_STORE.fresh();
       if (id) Object.assign(store.sessions.find((x) => x.id === id), row);
@@ -137,9 +167,10 @@
       await sleep(150);
       const ex = demo.students.find((x) => x.phone === r.p_phone);
       if (!ex && !r.p_national_id) throw new Error('NATIONAL_ID_REQUIRED');
-      if (ex) { ex.full_name = r.p_full_name; ex.student_no = r.p_student_no || ex.student_no; return { created: false }; }
-      demo.students.push({ user_id: 'u' + Date.now() + Math.random(), full_name: r.p_full_name, student_no: r.p_student_no, phone: r.p_phone });
-      return { created: true };
+      if (ex) { ex.full_name = r.p_full_name; ex.student_no = r.p_student_no || ex.student_no; return { created: false, user_id: ex.user_id }; }
+      const user_id = 'u' + Date.now() + Math.random();
+      demo.students.push({ user_id, full_name: r.p_full_name, student_no: r.p_student_no, phone: r.p_phone });
+      return { created: true, user_id };
     },
     async attendance(sid) { return demo.attendance[sid] || []; },
     async mark(sid, uid, on) {
@@ -173,8 +204,25 @@
       if (error) throw error; this._user = data.user;
     },
     async signOut() { await sb.auth.signOut(); this._user = null; },
-    async isAdmin() { return must(await sb.rpc('is_admin')) === true; },
-    async projects() { return must(await sb.from('projects').select('id,slug,name').eq('portal_enabled', true).order('sort_order')); },
+    needPersona() { return false; },
+    async role() { return must(await sb.rpc('my_role')) || null; },
+    async projects() { return must(await sb.from('projects').select('id,slug,name,tuition_fee,fee_label').eq('portal_enabled', true).order('sort_order')); },
+    async payments(pid) {
+      const out = []; const size = 1000;
+      for (let from = 0; ; from += size) {
+        const rows = must(await sb.from('payments').select('id,user_id,project_id,item,amount,paid_on,method,account_last5,note,created_at,updated_at,creator:profiles!payments_created_by_fkey(full_name),editor:profiles!payments_updated_by_fkey(full_name)').eq('project_id', pid).order('paid_on').range(from, from + size - 1));
+        rows.forEach((r) => out.push({ ...r, created_name: r.creator ? (r.creator.full_name || '管理員') : '', updated_name: r.editor ? (r.editor.full_name || '管理員') : null }));
+        if (rows.length < size) break;
+      }
+      return out;
+    },
+    async savePayment(row, id) {
+      if (id) must(await sb.from('payments').update(row).eq('id', id));
+      else must(await sb.from('payments').insert(row));
+    },
+    async deletePayment(id) { must(await sb.from('payments').delete().eq('id', id)); },
+    async staffList() { return must(await sb.rpc('admin_list_staff')); },
+    async setStaff(phone, name, nid, on) { must(await sb.rpc('admin_set_staff', { p_phone: phone, p_full_name: name, p_national_id: nid || null, p_enable: on })); },
     async sessions(pid) { return must(await sb.from('class_sessions').select('id,project_id,session_date,start_time,end_time,title,lecturer,lecturer_title,region,session_type,venue,poster_url,summary,content,signup_url,info_url,is_published,checkin_open_until').eq('project_id', pid).order('session_date', { ascending: false }).order('start_time', { ascending: true })); },
     async saveSession(row, id) {
       if (id) must(await sb.from('class_sessions').update(row).eq('id', id));
@@ -242,7 +290,7 @@
   };
 
   // ============ 狀態 ============
-  const st = { view: 'sessions', projects: [], pid: null, sessions: [], sid: null, students: [], att: [], tok: null, filter: '', projector: false };
+  const st = { view: 'sessions', role: null, projects: [], pid: null, sessions: [], sid: null, students: [], att: [], tok: null, filter: '', projector: false };
   let poll = null;
 
   const checkinUrl = (sid, token) => new URL('./', location.href).href.replace(/[#?].*$/, '') + `#/checkin/${encodeURIComponent(sid)}/${encodeURIComponent(token)}`;
@@ -255,7 +303,7 @@
     return `${DEMO ? '<div class="demo-bar">目前是<strong>示範模式</strong>：資料是假的，開放報到後會模擬學員陸續掃碼。</div>' : ''}
       <header class="topbar"><div class="wrap">
         <a class="brand" href="admin.html"><span class="dot"></span>${esc(C.SITE_NAME)}<span class="admin-badge">行政後台</span></a>
-        ${api.user() ? '<div class="user"><button class="btn-ghost" data-act="logout">登出</button></div>' : ''}
+        ${api.user() ? `<div class="user">${st.role ? `<span class="role-tag">${DEMO && api.myName() ? esc(api.myName()) + '｜' : ''}${st.role === 'admin' ? '管理員' : '助教'}</span>` : ''}${DEMO && api.user()?.personas && st.role ? '<button class="btn-ghost" data-act="persona-switch">切換身分</button>' : ''}<button class="btn-ghost" data-act="logout">登出</button></div>` : ''}
       </div></header>
       <main class="wrap" style="padding-bottom:40px">${inner}</main>`;
   }
@@ -264,13 +312,13 @@
   function viewLogin(msg = '') {
     $app.innerHTML = shell(`<div class="card" style="max-width:460px;margin:28px auto">
       <h1 style="margin:0 0 6px;font-size:24px">行政後台登入</h1>
-      <p class="hint" style="margin:0 0 16px">只有管理員帳號可以使用。</p>
+      <p class="hint" style="margin:0 0 16px">只有管理員和助教帳號可以使用。</p>
       <form class="form" id="f" novalidate>
         <div id="m">${msg}</div>
         <div class="field"><label for="email">帳號（手機號碼或 Email）</label><input id="email" autocomplete="username" required></div>
         <div class="field"><label for="pw">密碼</label><input id="pw" type="password" autocomplete="current-password" required></div>
         <button class="btn btn-primary btn-block" type="submit">登入</button>
-        ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：<br>0911433360／N125549242（賴俊燐）<br>12345678／0000（簡郡慧）</p>' : ''}
+        ${DEMO ? '<p class="msg msg-info" style="margin:0">示範模式測試帳號：12345678／0000<br>登入後可選擇楊智為（管理員）、簡郡慧或邱玉珠（助教）</p>' : ''}
       </form></div>`);
     const f = document.getElementById('f');
     f.addEventListener('submit', async (e) => {
@@ -278,8 +326,7 @@
       const b = f.querySelector('button'); b.disabled = true;
       try {
         await api.signIn(f.email.value.trim(), f.pw.value);
-        if (!(await api.isAdmin())) { await api.signOut(); viewLogin('<div class="msg msg-err">這個帳號沒有管理權限。</div>'); return; }
-        await boot();
+        await afterLogin();
       } catch (err) { document.getElementById('m').innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
     });
   }
@@ -454,18 +501,19 @@
     return `<div class="toolbar">
         <select id="proj" aria-label="專案">${st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         <div class="seg">
-          <button class="${st.view === 'courses' ? 'on' : ''}" data-act="view-courses">課程資訊</button>
-          <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>
+          ${isAdmin() ? `<button class="${st.view === 'courses' ? 'on' : ''}" data-act="view-courses">課程資訊</button>
+          <button class="${st.view === 'sessions' ? 'on' : ''}" data-act="view-sessions">場次報到</button>` : ''}
           <button class="${st.view === 'students' ? 'on' : ''}" data-act="view-students">學員管理</button>
-          <button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
-          <button class="${st.view === 'lessons' ? 'on' : ''}" data-act="view-lessons">線上課程</button>
+          <button class="${st.view === 'payments' ? 'on' : ''}" data-act="view-payments">繳費管理</button>
+          ${isAdmin() ? `<button class="${st.view === 'handouts' ? 'on' : ''}" data-act="view-handouts">電子講義</button>
+          <button class="${st.view === 'lessons' ? 'on' : ''}" data-act="view-lessons">線上課程</button>` : ''}
         </div>
       </div>`;
   }
   function bindTopToolbar() {
     document.getElementById('proj').addEventListener('change', async (e) => {
       st.pid = e.target.value;
-      if (st.view === 'courses') { await viewCourses(); } else if (st.view === 'students') { await viewStudents(); } else if (st.view === 'handouts') { await viewHandouts(); } else if (st.view === 'lessons') { await viewLessons(); } else { await loadSessions(); viewSessions(); }
+      if (st.view === 'courses') { await viewCourses(); } else if (st.view === 'payments') { await viewPayments(); } else if (st.view === 'students') { await viewStudents(); } else if (st.view === 'handouts') { await viewHandouts(); } else if (st.view === 'lessons') { await viewLessons(); } else { await loadSessions(); viewSessions(); }
     });
   }
 
@@ -484,11 +532,7 @@
   async function viewStudents() {
     stopPoll(); st.view = 'students';
     $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
-    const [roster, att] = await Promise.all([api.roster(st.pid), api.projectAttendance(st.pid)]);
-    st.roster = roster; st.projAtt = att;
-    const cnt = {}; att.forEach((a) => { cnt[a.user_id] = (cnt[a.user_id] || 0) + 1; });
-    st.roster.forEach((r) => { r.count = cnt[r.user_id] || 0; });
-    st.roster.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'zh-Hant'));
+    await loadPeople();
     const proj = st.projects.find((p) => p.id === st.pid);
     $app.innerHTML = shell(`
       ${topToolbar()}
@@ -511,6 +555,9 @@
               <div class="field"><label for="s_bd">生日</label><input id="s_bd" type="date"></div>
               <div class="field"><label for="s_addr">地址</label><input id="s_addr"></div>
             </div>
+            <details class="pay-first"><summary>同時登記繳費（選填）</summary>
+              ${payFields(null, 's')}
+            </details>
             <p class="hint" style="margin:0">同一支手機已存在時會更新資料；身分證字號留空就不會改密碼。</p>
             <button class="btn btn-green btn-block" type="submit">儲存學員</button>
           </form>
@@ -541,9 +588,10 @@
       const list = st.roster.filter((x) => !q || [x.full_name, x.phone, x.school, x.department].join(' ').toLowerCase().includes(q));
       document.getElementById('rosterList').innerHTML = list.slice(0, 200).map((x) => `<button class="stu stu-btn" data-act="stu-detail" data-uid="${esc(x.user_id)}">
           <div><div class="nm">${esc(x.full_name || '(未填姓名)')}</div><div class="sub">${esc(x.phone)}${x.school ? '｜' + esc(x.school) : ''}${x.department ? ' ' + esc(x.department) : ''}</div></div>
-          <span class="pill pill-green">${x.count} 堂</span></button>`).join('') || '<div class="hint">沒有符合的學員</div>';
+          <span class="pills">${payPill(x.user_id)}<span class="pill pill-green">${x.count} 堂</span></span></button>`).join('') || '<div class="hint">沒有符合的學員</div>';
     };
     rq.addEventListener('input', drawRoster); drawRoster();
+    bindPayFields('s', null);
     const slug = proj?.slug || 'aitc';
     document.getElementById('stuForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -552,10 +600,16 @@
       const row = toRpcRow([v('s_phone'), v('s_id'), v('s_name'), v('s_email'), v('s_school'), v('s_dept'), v('s_bd'), v('s_addr')], slug);
       if (!/^09\d{8}$/.test(row.p_phone)) { m.innerHTML = '<div class="msg msg-err">手機號碼格式不對（09 開頭共 10 碼）</div>'; return; }
       if (!row.p_full_name) { m.innerHTML = '<div class="msg msg-err">姓名必填</div>'; return; }
+      const pay = readPayFields('s');
+      if (pay.error) { m.innerHTML = `<div class="msg msg-err">${esc(pay.error)}</div>`; return; }
       const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
       try {
         const r = await api.upsertStudent(row);
-        toast(r.created ? '已新增學員' : '已更新學員資料');
+        if (pay.row) {
+          try { await api.savePayment({ ...pay.row, user_id: r.user_id, project_id: st.pid }); }
+          catch (err2) { toast('學員已儲存，但繳費登記失敗：' + errText(err2)); await viewStudents(); return; }
+        }
+        toast((r.created ? '已新增學員' : '已更新學員資料') + (pay.row ? '，並登記繳費' : ''));
         await viewStudents();
       } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
     });
@@ -584,16 +638,28 @@
 
   function showStudentDetail(uid) {
     const x = st.roster.find((r) => r.user_id === uid); if (!x) return;
+    st.detailUid = uid;
     const list = st.projAtt.filter((a) => a.user_id === uid).sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)));
     const kv = [['姓名', x.full_name], ['手機（帳號）', x.phone], ['Email', x.email], ['學校', x.school], ['科系', x.department], ['生日', x.birthday], ['地址', x.address], ['加入日期', x.enrolled_at]];
     const el = document.getElementById('stuDetail');
+    const p = paySummary(uid);
+    const pays = st.payments.filter((y) => y.user_id === uid).sort((a, b) => String(b.paid_on).localeCompare(String(a.paid_on)));
+    const req = st.projects.find((y) => y.id === st.pid)?.required_sessions;
     el.innerHTML = `<div class="card" style="margin-top:14px;border-top:6px solid var(--purple-500)">
-      <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:20px">${esc(x.full_name)}｜已上課 ${list.length} 堂</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">${esc(x.full_name)}</h3>
         <button class="link-btn" data-act="stu-close">關閉</button></div>
+      <div class="sum-row">
+        <div class="sum-box"><div class="k">繳費狀況</div><div class="v">${payPill(uid)}</div><div class="s">已繳 ${money(p.paid)}${p.fee ? `／應繳 ${money(p.fee)}` : ''}</div></div>
+        <div class="sum-box"><div class="k">上課狀況</div><div class="v"><strong>${list.length}</strong> 堂</div><div class="s">${req ? `結業需 ${req} 堂` : (list[0] ? `最近：${esc(list[0].session_date)}` : '尚未上課')}</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px"><h4 style="margin:0">繳費紀錄</h4>
+        <button class="btn btn-green btn-sm" data-act="pay-new" data-uid="${esc(uid)}">＋ 登記繳費</button></div>
+      ${pays.map(payRow).join('') || '<div class="hint">尚無繳費紀錄</div>'}
+      <h4 style="margin:16px 0 6px">基本資料</h4>
       <div class="kv">${kv.map(([k, v]) => `<div class="item"><span class="k">${k}</span><span class="v">${esc(v || '—')}</span></div>`).join('')}</div>
       <h4 style="margin:16px 0 6px">上課紀錄</h4>
       ${list.map((a) => `<div class="stu"><div><div class="nm" style="font-weight:600">${esc(a.title)}</div><div class="sub">${esc(a.session_date)}｜${esc(a.attended_via)}</div></div></div>`).join('') || '<div class="hint">尚無出席紀錄</div>'}
-      <p class="hint">要修改資料，請在左邊「新增／更新學員」用同一支手機重新儲存。</p>
+      <p class="hint">要修改基本資料，請到「學員管理」用同一支手機重新儲存。</p>
     </div>`;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -607,6 +673,235 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   const stamp = () => today().replace(/-/g, '');
+
+  // ---------- 繳費 ----------
+  const PAY_ITEMS = ['訂金', '尾款', '全額', '其他'];
+  const PAY_METHODS = ['匯款', '現金', '刷卡', '其他'];
+  const DEPOSIT = 300;
+  const money = (n) => '$' + Number(n || 0).toLocaleString('en-US');
+  const curFee = () => st.projects.find((p) => p.id === st.pid)?.tuition_fee || null;
+
+  // 學員名單＋出席＋繳費（學員管理、繳費管理共用）
+  async function loadPeople() {
+    const [roster, att, pays] = await Promise.all([api.roster(st.pid), api.projectAttendance(st.pid), api.payments(st.pid)]);
+    st.roster = roster; st.projAtt = att; st.payments = pays;
+    const cnt = {}; att.forEach((a) => { cnt[a.user_id] = (cnt[a.user_id] || 0) + 1; });
+    st.roster.forEach((r) => { r.count = cnt[r.user_id] || 0; });
+    st.roster.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'zh-Hant'));
+  }
+
+  function paySummary(uid) {
+    const list = st.payments.filter((x) => x.user_id === uid);
+    const paid = list.reduce((n, x) => n + Number(x.amount || 0), 0);
+    const fee = curFee();
+    let status = 'none';
+    if (paid > 0) status = !fee ? 'partial' : paid > fee ? 'over' : paid === fee ? 'done' : 'partial';
+    const last = list.map((x) => x.paid_on).sort().pop() || null;
+    return { paid, fee, owe: fee ? Math.max(0, fee - paid) : 0, status, count: list.length, last, depositOnly: list.length > 0 && list.every((x) => x.item === '訂金') };
+  }
+  function payPill(uid) {
+    const p = paySummary(uid);
+    if (p.status === 'none') return '<span class="pill pill-red">未繳費</span>';
+    if (p.status === 'done') return '<span class="pill pill-green">已繳清</span>';
+    if (p.status === 'over') return `<span class="pill pill-blue">溢繳 ${money(p.paid - p.fee)}</span>`;
+    if (!p.fee) return `<span class="pill pill-gray">已繳 ${money(p.paid)}</span>`;
+    return `<span class="pill pill-orange">${p.depositOnly ? '已付訂金・' : ''}欠 ${money(p.owe)}</span>`;
+  }
+  function payRow(y) {
+    const by = `${y.created_name ? '登記：' + esc(y.created_name) : ''}${y.updated_name ? `｜修改：${esc(y.updated_name)} ${esc(new Date(y.updated_at).toLocaleDateString('zh-TW'))}` : ''}`;
+    return `<div class="stu pay-row"><div style="min-width:0">
+        <div class="nm">${esc(y.item)} ${money(y.amount)}</div>
+        <div class="sub">${esc(y.paid_on)}｜${esc(y.method)}${y.account_last5 ? `（後五碼 ${esc(y.account_last5)}）` : ''}${y.note ? '｜' + esc(y.note) : ''}</div>
+        ${by ? `<div class="sub">${by}</div>` : ''}</div>
+      <div style="display:flex;gap:6px;flex:0 0 auto">
+        <button class="btn btn-line" data-act="pay-edit" data-id="${esc(y.id)}">修改</button>
+        ${isAdmin() ? `<button class="btn btn-red" data-act="pay-del" data-id="${esc(y.id)}">刪除</button>` : ''}
+      </div></div>`;
+  }
+
+  // 繳費欄位（新增學員表單、登記繳費視窗共用）；k＝欄位 id 前綴
+  function payFields(y, k) {
+    const sel = (id, opts, v) => `<select id="${k}_${id}">${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    return `<div class="grid grid-2">
+        <div class="field"><label for="${k}_item">項目</label>${sel('item', PAY_ITEMS, y?.item || '訂金')}</div>
+        <div class="field"><label for="${k}_amt">金額（元）</label><input id="${k}_amt" type="number" inputmode="numeric" min="1" step="1" value="${y ? esc(y.amount) : ''}" placeholder="${k === 's' ? '留空＝不登記繳費' : ''}"></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="field"><label for="${k}_date">繳費日期</label><input id="${k}_date" type="date" value="${esc(y?.paid_on || today())}"></div>
+        <div class="field"><label for="${k}_method">付款方式</label>${sel('method', PAY_METHODS, y?.method || '匯款')}</div>
+      </div>
+      <div class="grid grid-2">
+        <div class="field"><label for="${k}_last5">匯款帳號後五碼</label><input id="${k}_last5" inputmode="numeric" maxlength="5" value="${esc(y?.account_last5 || '')}"></div>
+        <div class="field"><label for="${k}_note">備註</label><input id="${k}_note" value="${esc(y?.note || '')}" placeholder="例如：早鳥、分期第 2 期"></div>
+      </div>`;
+  }
+  // 選項目時自動帶金額：訂金 300、尾款＝尚欠、全額＝應繳（自己改過金額就不再自動帶）
+  function bindPayFields(k, uid) {
+    const item = document.getElementById(k + '_item'); const amt = document.getElementById(k + '_amt');
+    if (!item) return;
+    let touched = !!amt.value;
+    amt.addEventListener('input', () => { touched = true; });
+    item.addEventListener('change', () => {
+      if (touched && amt.value) return;
+      const u = typeof uid === 'function' ? uid() : uid;
+      const fee = curFee(); const owe = u ? paySummary(u).owe : fee;
+      const v = { 訂金: DEPOSIT, 尾款: owe || '', 全額: fee || '' }[item.value];
+      amt.value = v ?? ''; touched = false;
+    });
+    if (k !== 's' && !amt.value) item.dispatchEvent(new Event('change'));
+  }
+  function readPayFields(k) {
+    const g = (id) => document.getElementById(`${k}_${id}`).value.trim();
+    const raw = g('amt');
+    if (k === 's' && !raw) return { row: null };
+    const amount = Number(raw);
+    if (!Number.isInteger(amount) || amount <= 0) return { error: '繳費金額要填正整數' };
+    if (!g('date')) return { error: '請填繳費日期' };
+    const last5 = g('last5');
+    if (last5 && !/^\d{5}$/.test(last5)) return { error: '匯款帳號後五碼要是 5 位數字' };
+    return { row: { item: g('item'), amount, paid_on: g('date'), method: g('method'), account_last5: last5 || null, note: g('note') || null } };
+  }
+
+  // 登記／修改繳費的視窗
+  function openPayModal(y, uid) {
+    const pickUid = uid || y?.user_id || null;
+    const who = pickUid ? st.roster.find((r) => r.user_id === pickUid) : null;
+    const box = document.createElement('div');
+    box.className = 'modal-bg';
+    box.innerHTML = `<form class="modal card form" id="payForm" novalidate>
+      <h2 style="margin:0;font-size:22px">${y ? '修改繳費' : '登記繳費'}</h2>
+      <div id="payMsg" role="alert"></div>
+      ${who ? `<div class="msg msg-info" style="margin:0"><strong>${esc(who.full_name)}</strong>　${esc(who.phone)}<br>已繳 ${money(paySummary(who.user_id).paid)}${curFee() ? `／應繳 ${money(curFee())}` : ''}</div>`
+        : `<div class="field"><label for="m_who">學員（輸入姓名或手機）*</label><input id="m_who" list="whoList" autocomplete="off" placeholder="例如：王小明 或 0912…">
+           <datalist id="whoList">${st.roster.map((r) => `<option value="${esc(r.full_name)}｜${esc(r.phone)}">`).join('')}</datalist>
+           <p class="hint" style="margin:4px 0 0">新報名的學員，請先到「學員管理」新增（可在同一張表單一起登記繳費）。</p></div>`}
+      ${payFields(y, 'm')}
+      <div class="btn-row" style="justify-content:stretch">
+        <button class="btn btn-line" type="button" data-act="modal-close" style="flex:1">取消</button>
+        <button class="btn btn-green" type="submit" style="flex:2">${y ? '儲存修改' : '登記'}</button>
+      </div>
+    </form>`;
+    document.body.appendChild(box);
+    const findWho = () => {
+      if (pickUid) return pickUid;
+      const v = document.getElementById('m_who').value.trim(); if (!v) return null;
+      const ph = normPhone(v.split('｜').pop());
+      const hit = st.roster.filter((r) => r.phone === ph || `${r.full_name}｜${r.phone}` === v || r.full_name === v);
+      return hit.length === 1 ? hit[0].user_id : null;
+    };
+    bindPayFields('m', findWho);
+    (document.getElementById('m_who') || document.getElementById('m_amt')).focus();
+    document.getElementById('payForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('payMsg');
+      const u = findWho();
+      if (!u) { m.innerHTML = '<div class="msg msg-err">找不到這位學員（同名時請用手機號碼選）</div>'; return; }
+      const r = readPayFields('m');
+      if (r.error) { m.innerHTML = `<div class="msg msg-err">${esc(r.error)}</div>`; return; }
+      const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        await api.savePayment(y ? r.row : { ...r.row, user_id: u, project_id: st.pid }, y?.id);
+        box.remove(); toast(y ? '已儲存修改' : '已登記繳費');
+        await refreshPeopleView(u);
+      } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
+    });
+  }
+  async function refreshPeopleView(uid) {
+    if (st.view === 'payments') await viewPayments(); else await viewStudents();
+    if (uid && document.getElementById('stuDetail')) showStudentDetail(uid);
+  }
+
+  async function viewPayments() {
+    stopPoll(); st.view = 'payments';
+    $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
+    await loadPeople();
+    const proj = st.projects.find((p) => p.id === st.pid);
+    const fee = curFee();
+    const sums = st.roster.map((r) => ({ r, p: paySummary(r.user_id) }));
+    const n = (s2) => sums.filter((x) => x.p.status === s2).length;
+    const owe = sums.reduce((t, x) => t + x.p.owe, 0);
+    const got = st.payments.reduce((t, x) => t + Number(x.amount || 0), 0);
+    const recent = st.payments.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 15);
+    const byId = Object.fromEntries(st.roster.map((r) => [r.user_id, r]));
+    st.payFilter = st.payFilter || 'all';
+    $app.innerHTML = shell(`
+      ${topToolbar()}
+      <div class="stat-grid">
+        <div class="card stat"><div class="k">應繳金額${proj?.fee_label ? '（' + esc(proj.fee_label) + '）' : ''}</div><div class="v">${fee ? money(fee) : '未設定'}</div><div class="s">目前已收 ${money(got)}</div></div>
+        <div class="card stat"><div class="k">已繳清</div><div class="v">${n('done') + n('over')} 人</div><div class="s">共 ${st.roster.length} 位學員</div></div>
+        <div class="card stat"><div class="k">尚有欠款</div><div class="v">${n('partial')} 人</div><div class="s">${fee ? '欠款合計 ' + money(owe - n('none') * fee) : ''}</div></div>
+        <div class="card stat"><div class="k">未繳費</div><div class="v">${n('none')} 人</div><div class="s">尚未登記任何繳費</div></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-start;margin:14px 0 6px">
+        <button class="btn btn-green" data-act="pay-new">＋ 登記繳費</button>
+        <button class="btn btn-line" data-act="csv-paysum">⬇ 匯出繳費總表 CSV</button>
+        <button class="btn btn-line" data-act="csv-paylist">⬇ 匯出繳費明細 CSV</button>
+      </div>
+      <div class="grid grid-2">
+        <div>
+          <h2 class="section-title">學員繳費狀況</h2>
+          <div class="seg seg-4" id="payFilter">
+            ${[['all', '全部'], ['partial', '尚有欠款'], ['none', '未繳費'], ['done', '已繳清']].map(([k, t]) => `<button class="${st.payFilter === k ? 'on' : ''}" data-act="pay-filter" data-k="${k}">${t}</button>`).join('')}
+          </div>
+          <input class="stu-search" id="pq" placeholder="搜尋姓名或手機" style="margin-top:10px">
+          <div class="card" id="payList"></div>
+          <div id="stuDetail"></div>
+        </div>
+        <div>
+          <h2 class="section-title">最近登記的繳費</h2>
+          <div class="card">${recent.map((y) => `<button class="stu stu-btn" data-act="stu-detail" data-uid="${esc(y.user_id)}">
+              <div style="min-width:0"><div class="nm">${esc(byId[y.user_id]?.full_name || '(已移除的學員)')}　${esc(y.item)} ${money(y.amount)}</div>
+              <div class="sub">${esc(y.paid_on)}｜${esc(y.method)}${y.created_name ? '｜' + esc(y.created_name) + ' 登記' : ''}</div></div></button>`).join('') || '<div class="hint">還沒有繳費紀錄</div>'}</div>
+          ${isAdmin() ? '<h2 class="section-title">助教帳號</h2><div id="staffBox" class="card"><div class="hint">載入中…</div></div>' : ''}
+        </div>
+      </div>`);
+    bindTopToolbar();
+    const pq = document.getElementById('pq');
+    const draw = () => {
+      const q = pq.value.trim().toLowerCase();
+      const f = st.payFilter;
+      const list = sums.filter(({ r, p }) => (f === 'all' || p.status === f || (f === 'done' && p.status === 'over')) && (!q || `${r.full_name} ${r.phone}`.toLowerCase().includes(q)));
+      document.getElementById('payList').innerHTML = list.slice(0, 300).map(({ r, p }) => `<button class="stu stu-btn" data-act="stu-detail" data-uid="${esc(r.user_id)}">
+          <div><div class="nm">${esc(r.full_name || '(未填姓名)')}</div><div class="sub">${esc(r.phone)}｜已繳 ${money(p.paid)}${p.last ? '｜' + esc(p.last) : ''}</div></div>
+          ${payPill(r.user_id)}</button>`).join('') || '<div class="hint">沒有符合的學員</div>';
+    };
+    st.drawPayList = draw;
+    pq.addEventListener('input', draw); draw();
+    if (isAdmin()) drawStaff();
+  }
+
+  async function drawStaff() {
+    const box = document.getElementById('staffBox'); if (!box) return;
+    try {
+      const list = await api.staffList();
+      box.innerHTML = `${list.map((x) => `<div class="stu"><div><div class="nm">${esc(x.full_name || '(未填姓名)')}</div><div class="sub">${esc(x.phone || 'Email 帳號')}｜${x.role === 'admin' ? '管理員' : '助教'}</div></div>
+          ${x.role === 'staff' ? `<button class="btn btn-red" data-act="staff-off" data-phone="${esc(x.phone)}" data-name="${esc(x.full_name)}">停用</button>` : ''}</div>`).join('')}
+        <form class="form" id="staffForm" style="margin-top:12px" autocomplete="off">
+          <h3 class="ed-h" style="margin:0">新增助教</h3>
+          <div id="staffMsg"></div>
+          <div class="grid grid-2">
+            <div class="field"><label for="t_phone">手機號碼（帳號）</label><input id="t_phone" type="tel" inputmode="numeric" placeholder="09xxxxxxxx"></div>
+            <div class="field"><label for="t_name">姓名</label><input id="t_name"></div>
+          </div>
+          <div class="field"><label for="t_id">身分證字號（初始密碼）</label><input id="t_id" autocapitalize="characters" placeholder="新帳號必填；已是學員可留空"></div>
+          <p class="hint" style="margin:0">助教可以：新增學員、登記與修改繳費、查詢出席。不能刪除繳費紀錄，也不能改課程與報到設定。</p>
+          <button class="btn btn-primary btn-block" type="submit">開通助教帳號</button>
+        </form>`;
+      document.getElementById('staffForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const v = (id) => document.getElementById(id).value.trim();
+        const m = document.getElementById('staffMsg');
+        const phone = normPhone(v('t_phone'));
+        if (!/^09\d{8}$/.test(phone)) { m.innerHTML = '<div class="msg msg-err">手機號碼格式不對（09 開頭共 10 碼）</div>'; return; }
+        if (!v('t_name')) { m.innerHTML = '<div class="msg msg-err">姓名必填</div>'; return; }
+        const nid = v('t_id').toUpperCase();
+        if (nid && !/^[A-Z][0-9A-D]\d{8}$/.test(nid)) { m.innerHTML = '<div class="msg msg-err">身分證字號格式不對</div>'; return; }
+        const b = e.target.querySelector('button'); b.disabled = true;
+        try { await api.setStaff(phone, v('t_name'), nid, true); toast('已開通助教帳號'); await drawStaff(); }
+        catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
+      });
+    } catch (err) { box.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; }
+  }
 
   // ---------- 電子講義 ----------
   const fmtSize = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`) : '');
@@ -816,7 +1111,7 @@
     if (!el) return;
     const act = el.dataset.act;
     try {
-      if (act === 'logout') { stopPoll(); await api.signOut(); viewLogin(); }
+      if (act === 'logout') { stopPoll(); await api.signOut(); st.role = null; st.view = 'sessions'; viewLogin(); }
       else if (act === 'pick') { await openConsole(el.dataset.id); }
       else if (act === 'view-students') { await viewStudents(); }
       else if (act === 'view-courses') { await viewCourses(); }
@@ -827,7 +1122,32 @@
       else if (act === 'news-toggle') { await api.saveNews({ is_published: el.dataset.on === '1' }, el.dataset.id); await viewCourses(); }
       else if (act === 'news-del') { if (!window.confirm('確定要刪除這則消息嗎？')) return; await api.deleteNews(el.dataset.id); await viewCourses(); }
       else if (act === 'stu-detail') { showStudentDetail(el.dataset.uid); }
-      else if (act === 'stu-close') { document.getElementById('stuDetail').innerHTML = ''; }
+      else if (act === 'stu-close') { st.detailUid = null; document.getElementById('stuDetail').innerHTML = ''; }
+      else if (act === 'persona') { api.setPersona(api.user().personas[Number(el.dataset.i)]); await afterLogin(); }
+      else if (act === 'persona-switch') { api.setPersona({ role: null, name: '' }); st.role = null; st.view = 'sessions'; viewPersona(); }
+      else if (act === 'view-payments') { await viewPayments(); }
+      else if (act === 'pay-filter') { st.payFilter = el.dataset.k; document.querySelectorAll('#payFilter button').forEach((b) => b.classList.toggle('on', b === el)); st.drawPayList?.(); }
+      else if (act === 'pay-new') { openPayModal(null, el.dataset.uid || null); }
+      else if (act === 'pay-edit') { openPayModal(st.payments.find((y) => y.id === el.dataset.id)); }
+      else if (act === 'pay-del') {
+        const y = st.payments.find((z) => z.id === el.dataset.id);
+        if (!window.confirm(`確定要刪除這筆繳費嗎？\n${y.item} ${money(y.amount)}（${y.paid_on}）\n刪除前的內容會留在修改紀錄中。`)) return;
+        await api.deletePayment(y.id); toast('已刪除'); await refreshPeopleView(y.user_id);
+      }
+      else if (act === 'modal-close') { el.closest('.modal-bg')?.remove(); }
+      else if (act === 'staff-off') { if (!window.confirm(`要停用 ${el.dataset.name} 的助教權限嗎？（帳號會變回一般學員）`)) return; await api.setStaff(el.dataset.phone, el.dataset.name, null, false); toast('已停用'); await drawStaff(); }
+      else if (act === 'csv-paysum') {
+        const slug = st.projects.find((p) => p.id === st.pid)?.slug || 'project';
+        const label = { none: '未繳費', partial: '尚有欠款', done: '已繳清', over: '溢繳' };
+        downloadCsv(`繳費總表_${slug}_${stamp()}.csv`, ['姓名', '手機', '應繳', '已繳', '尚欠', '狀態', '繳費筆數', '最近繳費日', '已上課堂數'],
+          st.roster.map((r) => { const p = paySummary(r.user_id); return [r.full_name, r.phone, p.fee || '', p.paid, p.owe, label[p.status], p.count, p.last || '', r.count]; }));
+      }
+      else if (act === 'csv-paylist') {
+        const slug = st.projects.find((p) => p.id === st.pid)?.slug || 'project';
+        const by = Object.fromEntries(st.roster.map((x) => [x.user_id, x]));
+        downloadCsv(`繳費明細_${slug}_${stamp()}.csv`, ['繳費日期', '姓名', '手機', '項目', '金額', '付款方式', '匯款後五碼', '備註', '登記人', '最後修改人'],
+          st.payments.slice().sort((a, b) => String(a.paid_on).localeCompare(String(b.paid_on))).map((y) => { const x = by[y.user_id] || {}; return [y.paid_on, x.full_name, x.phone, y.item, y.amount, y.method, y.account_last5 || '', y.note || '', y.created_name || '', y.updated_name || '']; }));
+      }
       else if (act === 'csv-roster') {
         const slug = st.projects.find((p) => p.id === st.pid)?.slug || 'project';
         downloadCsv(`學員名單_${slug}_${stamp()}.csv`, ['姓名', '手機', 'Email', '學校', '科系', '生日', '地址', '加入日期', '已上課堂數'],
@@ -856,10 +1176,28 @@
   });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && st.projector) { st.projector = false; renderConsole(); } });
 
+  // 登入後：確認身分（管理員／助教），示範模式先選測試身分
+  async function afterLogin() {
+    if (api.needPersona()) { viewPersona(); return; }
+    st.role = await api.role();
+    if (st.role !== 'admin' && st.role !== 'staff') { await api.signOut(); st.role = null; viewLogin('<div class="msg msg-err">這個帳號沒有後台權限。</div>'); return; }
+    await boot();
+  }
+  function viewPersona() {
+    const list = api.user().personas;
+    $app.innerHTML = shell(`<div class="card" style="max-width:460px;margin:28px auto">
+      <h1 style="margin:0 0 6px;font-size:24px">選擇測試身分</h1>
+      <p class="hint" style="margin:0 0 16px">示範模式三人共用一組帳號，請選擇要用誰的身分登入。</p>
+      <div class="form">${list.map((p, i) => `<button class="btn ${p.role === 'admin' ? 'btn-primary' : 'btn-line'} btn-block" data-act="persona" data-i="${i}">${esc(p.name)}（${p.role === 'admin' ? '管理員' : '助教'}）</button>`).join('')}</div>
+    </div>`);
+  }
+  const isAdmin = () => st.role === 'admin';
+
   async function boot() {
     st.projects = await api.projects();
     if (!st.projects.length) { $app.innerHTML = shell('<div class="empty" style="margin-top:28px">還沒有開放學習專區的專案</div>'); return; }
     st.pid = st.pid || st.projects[0].id;
+    if (!isAdmin()) { await viewPayments(); return; }
     await loadSessions();
     viewSessions();
   }
@@ -868,8 +1206,7 @@
     try {
       await api.init();
       if (!api.user()) { viewLogin(); return; }
-      if (!(await api.isAdmin())) { await api.signOut(); viewLogin('<div class="msg msg-err">這個帳號沒有管理權限。</div>'); return; }
-      await boot();
+      await afterLogin();
     } catch (e) { console.error(e); $app.innerHTML = shell(`<div class="msg msg-err" style="margin-top:28px">${esc(errText(e))}</div>`); }
   })();
 })();
