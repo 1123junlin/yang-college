@@ -2,8 +2,8 @@
 -- 繳費紀錄＋助教帳號（接在 01～08 之後執行一次）
 --
 -- * 繳費資料只有「管理員」和「助教」看得到，學員和外人都看不到
--- * 助教：用自己的手機號碼／身分證字號登入 admin.html，
---         可以新增學員、登記與修改繳費、查詢出席；不能刪除繳費、不能動課程與報到設定
+-- * 助教：用自己的手機號碼／身分證字號登入 admin.html，權限和管理員完全相同
+-- * 管理員只多一件事：開通／停用助教帳號（以及查看繳費修改紀錄 payment_logs）
 -- * 每筆繳費自動記錄「誰登記、誰最後修改」，每次修改或刪除前的內容都會留在 payment_logs
 -- * 課程費用：projects.tuition_fee（aitc 預設 9800，兩年）
 -- =========================================================
@@ -12,11 +12,36 @@
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('student', 'staff', 'admin'));
 
--- 管理員或助教
-create or replace function public.is_staff()
+-- 後台人員（管理員或助教）：權限完全相同
+-- 01～08 所有「管理員才能做」的權限都是用 is_admin() 判斷，
+-- 這裡把 is_admin() 改成「管理員或助教」，助教就自動擁有全部後台權限
+create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role in ('admin', 'staff'));
 $$;
+create or replace function public.is_staff()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin();
+$$;
+-- 只有「管理員」本人：控管助教帳號用
+create or replace function public.is_owner()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+-- 身分（role）只有管理員能改：避免助教把自己或別人升成管理員
+create or replace function public._profiles_role_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.is_owner() then return new; end if;   -- SQL Editor 或管理員
+  if tg_op = 'INSERT' and new.role <> 'student' then raise exception 'FORBIDDEN'; end if;
+  if tg_op = 'UPDATE' and new.role is distinct from old.role then raise exception 'FORBIDDEN'; end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_role_guard on public.profiles;
+create trigger profiles_role_guard before insert or update on public.profiles
+  for each row execute function public._profiles_role_guard();
 
 -- 目前登入者的身分（後台用來決定顯示哪些功能）
 create or replace function public.my_role()
@@ -108,7 +133,7 @@ alter table public.payments     enable row level security;
 alter table public.payment_logs enable row level security;
 revoke all on public.payments, public.payment_logs from anon;
 
--- 管理員、助教：看、新增、修改；刪除只限管理員
+-- 管理員、助教：看、新增、修改、刪除
 drop policy if exists payments_staff_read on public.payments;
 create policy payments_staff_read on public.payments
   for select to authenticated using (public.is_staff());
@@ -120,14 +145,14 @@ create policy payments_staff_update on public.payments
   for update to authenticated using (public.is_staff()) with check (public.is_staff());
 drop policy if exists payments_admin_delete on public.payments;
 create policy payments_admin_delete on public.payments
-  for delete to authenticated using (public.is_admin());
+  for delete to authenticated using (public.is_staff());
 
 drop policy if exists payment_logs_admin_read on public.payment_logs;
 create policy payment_logs_admin_read on public.payment_logs
-  for select to authenticated using (public.is_admin());
+  for select to authenticated using (public.is_owner());
 
--- ---------- 4. 讓助教也能新增／更新學員 ----------
--- （與 05_phone_login.sql 相同，只把權限從「管理員」放寬為「管理員或助教」）
+-- ---------- 4. 新增／更新學員 ----------
+-- （與 05_phone_login.sql 相同，只多一條：助教不能重設管理員或其他助教的密碼）
 create or replace function public.admin_upsert_student(
   p_phone        text,
   p_national_id  text,
@@ -157,7 +182,7 @@ begin
   select id into v_uid from auth.users where email = v_login;
 
   -- 助教不能透過這裡重設管理員或其他助教的密碼
-  if v_uid is not null and v_pw <> '' and not public.is_admin()
+  if v_uid is not null and v_pw <> '' and not public.is_owner()
      and exists (select 1 from public.profiles where id = v_uid and role in ('admin', 'staff')) then
     raise exception 'FORBIDDEN';
   end if;
@@ -219,7 +244,7 @@ declare
   v_uid   uuid;
   v_role  text;
 begin
-  if auth.uid() is not null and not public.is_admin() then raise exception 'FORBIDDEN'; end if;
+  if auth.uid() is not null and not public.is_owner() then raise exception 'FORBIDDEN'; end if;
   select id, role into v_uid, v_role from public.profiles where login_phone = v_phone;
   if v_role = 'admin' then raise exception 'IS_ADMIN'; end if;
 
@@ -239,7 +264,7 @@ create or replace function public.admin_list_staff()
 returns table (user_id uuid, full_name text, phone text, role text)
 language sql stable security definer set search_path = public as $$
   select id, full_name, login_phone, role from public.profiles
-  where role in ('admin', 'staff') and public.is_admin()
+  where role in ('admin', 'staff') and public.is_owner()
   order by role, full_name;
 $$;
 
