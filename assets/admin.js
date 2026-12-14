@@ -1117,10 +1117,10 @@
     if (!el) return;
     const act = el.dataset.act;
     try {
-      if (act === 'logout') { stopPoll(); await api.signOut(); st.role = null; st.view = 'sessions'; viewLogin(); }
+      if (act === 'logout') { stopPoll(); await api.signOut(); st.role = null; st.view = 'sessions'; history.replaceState(null, '', location.pathname + location.search); viewLogin(); }
       else if (act === 'pick') { await openConsole(el.dataset.id); }
-      else if (act === 'view-students') { await viewStudents(); }
-      else if (act === 'view-courses') { await viewCourses(); }
+      else if (act === 'view-students') { await navTo('students'); }
+      else if (act === 'view-courses') { await navTo('courses'); }
       else if (act === 'course-new') { courseEditor(null); }
       else if (act === 'course-edit') { courseEditor(st.sessions.find((x) => x.id === el.dataset.id)); }
       else if (act === 'poster-rm') { editing.poster_url = null; document.getElementById('posterBox').innerHTML = posterPreview(null); }
@@ -1131,7 +1131,7 @@
       else if (act === 'stu-close') { st.detailUid = null; document.getElementById('stuDetail').innerHTML = ''; }
       else if (act === 'persona') { api.setPersona(api.user().personas[Number(el.dataset.i)]); await afterLogin(); }
       else if (act === 'persona-switch') { api.setPersona({ role: null, name: '' }); st.role = null; st.view = 'sessions'; viewPersona(); }
-      else if (act === 'view-payments') { await viewPayments(); }
+      else if (act === 'view-payments') { await navTo('payments'); }
       else if (act === 'pay-filter') { st.payFilter = el.dataset.k; document.querySelectorAll('#payFilter button').forEach((b) => b.classList.toggle('on', b === el)); st.drawPayList?.(); }
       else if (act === 'pay-new') { openPayModal(null, el.dataset.uid || null); }
       else if (act === 'pay-edit') { openPayModal(st.payments.find((y) => y.id === el.dataset.id)); }
@@ -1165,13 +1165,13 @@
         downloadCsv(`出席明細_${slug}_${stamp()}.csv`, ['上課日期', '課程', '姓名', '手機', '報到方式', '報到時間'],
           st.projAtt.slice().sort((a, b) => String(a.session_date).localeCompare(String(b.session_date))).map((a) => { const x = by[a.user_id] || {}; return [a.session_date, a.title, x.full_name, x.phone, a.attended_via, a.checked_at ? new Date(a.checked_at).toLocaleString('zh-TW', { hour12: false }) : '']; }));
       }
-      else if (act === 'view-handouts') { await viewHandouts(); }
-      else if (act === 'view-lessons') { await viewLessons(); }
+      else if (act === 'view-handouts') { await navTo('handouts'); }
+      else if (act === 'view-lessons') { await navTo('lessons'); }
       else if (act === 'ls-toggle') { await api.setLessonPublished(el.dataset.id, el.dataset.on === '1'); await viewLessons(); }
       else if (act === 'ls-del') { if (!window.confirm('確定要刪除這部影片嗎？')) return; await api.deleteLesson(el.dataset.id); await viewLessons(); toast('已刪除'); }
       else if (act === 'ho-toggle') { await api.setHandoutPublished(el.dataset.id, el.dataset.on === '1'); await viewHandouts(); }
       else if (act === 'ho-del') { if (!window.confirm('確定要刪除這份講義嗎？學員將無法再下載。')) return; await api.deleteHandout(el.dataset.id); await viewHandouts(); toast('已刪除'); }
-      else if (act === 'view-sessions') { st.view = 'sessions'; await loadSessions(); viewSessions(); }
+      else if (act === 'view-sessions') { await navTo('sessions'); }
       else if (act === 'back') { st.sid = null; await loadSessions(); viewSessions(); }
       else if (act === 'open') { el.disabled = true; await api.open(st.sid, Number(document.getElementById('mins').value)); await refreshConsole(true); toast('已開放報到'); }
       else if (act === 'close') { if (!window.confirm('確定要結束報到嗎？結束後學員就不能再掃碼。')) return; await api.close(st.sid); st.projector = false; await refreshConsole(true); toast('已結束報到'); }
@@ -1203,10 +1203,38 @@
     st.projects = await api.projects();
     if (!st.projects.length) { $app.innerHTML = shell('<div class="empty" style="margin-top:28px">還沒有開放學習專區的專案</div>'); return; }
     st.pid = st.pid || st.projects[0].id;
-    if (!isAdmin()) { await viewPayments(); return; }
-    await loadSessions();
-    viewSessions();
+    await route();
   }
+
+  // ---------- 分頁網址：admin.html#/payments 等 ----------
+  // 重新整理會停在同一頁，網址也可以加書籤或傳給別人（對方仍需登入）
+  const ROUTES = {
+    courses: () => viewCourses(),
+    sessions: async () => { st.view = 'sessions'; st.sid = null; await loadSessions(); viewSessions(); },
+    students: () => viewStudents(),
+    payments: () => viewPayments(),
+    handouts: () => viewHandouts(),
+    lessons: () => viewLessons()
+  };
+  const STAFF_VIEWS = ['students', 'payments'];
+  const canView = (v) => !!ROUTES[v] && (isAdmin() || STAFF_VIEWS.includes(v));
+  const hashView = () => (location.hash.match(/^#\/([a-z]+)/) || [])[1] || '';
+  async function route() {
+    let v = hashView();
+    if (!canView(v)) {
+      v = isAdmin() ? 'sessions' : 'payments';
+      history.replaceState(null, '', '#/' + v);
+    }
+    await ROUTES[v]();
+  }
+  async function navTo(v) {
+    if (hashView() === v) await route();      // 同一頁：重新載入
+    else location.hash = '#/' + v;            // 換頁：交給 hashchange
+  }
+  window.addEventListener('hashchange', async () => {
+    if (!st.role || !st.projects.length) return;   // 還沒登入
+    try { await route(); } catch (e) { toast(errText(e)); }
+  });
 
   (async () => {
     try {
