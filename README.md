@@ -23,6 +23,7 @@ supabase/05_phone_login.sql   手機號碼登入（密碼＝身分證字號）�
 supabase/06_handouts.sql      電子講義（執行一次）
 supabase/07_public_info.sql   課程首頁公開資訊：課程表、最新消息（執行一次）
 supabase/08_course_content.sql 課程上架：宣傳圖片、行銷文案、報名連結、講師頭銜、地點（執行一次）
+supabase/09_payments.sql      繳費紀錄、課程費用、助教帳號（執行一次）
 assets/demo-data.js           示範模式的測試帳號、課程表（正式上線後不會用到）
 CNAME                 自訂網域 yang-college.com
 ```
@@ -35,7 +36,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql` → 各按一次 Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql`、`09_payments.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -80,6 +81,29 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 - 身分證字號只以加密雜湊存在 Supabase，任何人（包含管理員）都看不到原文
 - 學員忘記密碼：在「學員管理」用同一支手機重新儲存一次並填身分證字號，就會重設回身分證字號
 - ⚠️ 身分證字號容易被他人得知，建議開課時提醒學員第一次登入後就改密碼
+
+## 繳費管理與助教帳號
+
+**課程費用**：AITC 預設應繳 **$9,800（兩年）**。要改金額：Table Editor → projects → `tuition_fee`、`fee_label`。
+
+**助教帳號**（管理員在 admin.html →「繳費管理」最下方開通）
+- 帳號＝助教手機號碼、初始密碼＝身分證字號，登入 admin.html
+- 助教可以：新增學員、登記與**修改**繳費、查詢出席與繳費狀況、匯出 CSV
+- 助教不能：刪除繳費紀錄、改課程／報到／講義／影片（只有管理員可以）
+- 停用：同一個區塊按「停用」，帳號會變回一般學員
+
+**每天新增報名**
+1. 「學員管理」→ 填學員資料，展開「同時登記繳費」填訂金 300（選「訂金」會自動帶 300）
+2. 之後繳尾款：「繳費管理」→ 點學員 →「＋ 登記繳費」→ 選「尾款」會自動帶尚欠金額
+
+**查詢**
+- 「繳費管理」可篩選：全部／尚有欠款／未繳費／已繳清，搜尋姓名或手機
+- 點學員可同時看到：繳費明細（誰登記、誰修改）、已繳／尚欠、上課堂數與上課紀錄
+- 匯出：繳費總表（每人一列）、繳費明細（每筆一列）
+
+**安全**
+- 繳費資料只有管理員和助教看得到，學員登入看不到、外人更看不到
+- 每筆紀錄自動記錄登記人與最後修改人（無法從網頁偽造）；每次修改、刪除前的內容都保存在 `payment_logs`（只有管理員能查）
 
 ## 五、實體課手機報到
 
