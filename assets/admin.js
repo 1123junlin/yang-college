@@ -174,9 +174,10 @@
       await sleep(150);
       const ex = demo.students.find((x) => x.phone === r.p_phone);
       if (!ex && !r.p_national_id) throw new Error('NATIONAL_ID_REQUIRED');
-      if (ex) { ex.full_name = r.p_full_name; ex.student_no = r.p_student_no || ex.student_no; return { created: false, user_id: ex.user_id }; }
+      const info = Object.fromEntries(Object.entries({ email: r.p_email, school: r.p_school, department: r.p_department }).filter(([, v]) => v));
+      if (ex) { Object.assign(ex, { full_name: r.p_full_name }, info); return { created: false, user_id: ex.user_id }; }
       const user_id = 'u' + Date.now() + Math.random();
-      demo.students.push({ user_id, full_name: r.p_full_name, student_no: r.p_student_no, phone: r.p_phone });
+      demo.students.push({ user_id, full_name: r.p_full_name, phone: r.p_phone, ...info });
       return { created: true, user_id };
     },
     async attendance(sid) { return demo.attendance[sid] || []; },
@@ -551,6 +552,132 @@
     };
   }
 
+  // ---------- CSV 批次匯入 ----------
+  // 標題名稱對照（欄位順序可以隨意，認得常見寫法）
+  const CSV_ALIASES = {
+    手機: ['手機', '手機號碼', '電話', '行動電話', 'phone', 'mobile'],
+    身分證字號: ['身分證字號', '身分證', '身份證字號', '身份證', '密碼', 'id'],
+    姓名: ['姓名', '名字', 'name'],
+    Email: ['email', 'e-mail', '電子郵件', '信箱'],
+    學校: ['學校', 'school'],
+    科系: ['科系', '系所', '系別', 'department'],
+    生日: ['生日', '出生日期', 'birthday'],
+    地址: ['地址', '通訊地址', 'address']
+  };
+  const TEMPLATE_ROWS = [
+    ['0912345678', 'A123456789', '範例-王小明', 'ming@example.com', '國立台灣大學', '資訊管理學系', '2004-05-20', '台北市大安區羅斯福路四段1號'],
+    ['0987654321', 'B223456789', '範例-林小美', '', '國立清華大學', '教育學系', '2005/3/8', '']
+  ];
+
+  // 解析 CSV（支援雙引號、欄位內逗號與換行；也接受 Excel 直接複製貼上的 Tab 分隔）
+  function parseDelimited(text) {
+    text = text.replace(/^\ufeff/, '');
+    const firstLine = text.split(/\r?\n/, 1)[0] || '';
+    const delim = firstLine.includes('\t') ? '\t' : (firstLine.split(';').length > firstLine.split(',').length ? ';' : ',');
+    const rows = []; let row = []; let cell = ''; let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some((c) => c !== ''));
+  }
+
+  // Excel（台灣版 Windows）存的 CSV 常是 Big5，先試 UTF-8，不行就用 Big5
+  async function readCsvFile(file) {
+    const buf = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { return new TextDecoder('big5').decode(buf); }
+  }
+
+  // 依標題列對應欄位；沒有標題列就照範本的欄位順序
+  function mapCsvRows(rows) {
+    if (!rows.length) return { data: [], hasHeader: false, missing: [] };
+    const norm = (h) => String(h).toLowerCase().replace(/[\s*＊()（）]/g, '');
+    const head = rows[0].map(norm);
+    const idx = {};
+    Object.entries(CSV_ALIASES).forEach(([key, names]) => {
+      const i = head.findIndex((h) => names.some((n) => h === norm(n)));
+      if (i >= 0) idx[key] = i;
+    });
+    const hasHeader = idx.手機 !== undefined || idx.姓名 !== undefined;
+    const pick = (r) => CSV_COLS.map((k, pos) => (hasHeader ? (idx[k] !== undefined ? r[idx[k]] : '') : r[pos]) || '');
+    const missing = hasHeader ? ['手機', '姓名'].filter((k) => idx[k] === undefined) : [];
+    return { data: (hasHeader ? rows.slice(1) : rows).map(pick), hasHeader, missing };
+  }
+
+  // 每一列先檢查，匯入前給人看
+  function checkImportRows(data, slug) {
+    const seen = new Map();
+    return data.map((c, i) => {
+      const r = toRpcRow(c, slug);
+      const line = i + 2;
+      let err = '';
+      if (/^範例/.test(r.p_full_name)) err = 'SKIP';
+      else if (!r.p_full_name) err = '姓名必填';
+      else if (!/^09\d{8}$/.test(r.p_phone)) err = `手機號碼格式不對（${c[0] || '空白'}）`;
+      else if (r.p_national_id && !/^[A-Z][0-9A-D]\d{8}$/.test(r.p_national_id)) err = '身分證字號格式不對';
+      else if (c[6] && !r.p_birthday) err = `生日格式看不懂（${c[6]}），請用 2004-05-20`;
+      else if (seen.has(r.p_phone)) err = `手機號碼和第 ${seen.get(r.p_phone)} 列重複`;
+      if (!err) seen.set(r.p_phone, line);
+      return { line, cols: c, row: r, err };
+    });
+  }
+
+  function previewHtml(items) {
+    const good = items.filter((x) => !x.err), bad = items.filter((x) => x.err && x.err !== 'SKIP'), skip = items.filter((x) => x.err === 'SKIP');
+    return `<div class="imp-sum">
+        <span class="pill pill-green">可匯入 ${good.length} 筆</span>
+        ${bad.length ? `<span class="pill pill-red">有問題 ${bad.length} 筆</span>` : ''}
+        ${skip.length ? `<span class="pill pill-gray">範例列略過 ${skip.length} 筆</span>` : ''}
+      </div>
+      <div class="imp-table-wrap"><table class="imp-table">
+        <thead><tr><th>列</th><th>姓名</th><th>手機</th><th>身分證</th><th>學校／科系</th><th>狀態</th></tr></thead>
+        <tbody>${items.slice(0, 300).map((x) => `<tr class="${x.err === 'SKIP' ? 'skip' : x.err ? 'bad' : ''}">
+          <td>${x.line}</td><td>${esc(x.row.p_full_name || '—')}</td><td>${esc(x.row.p_phone || '—')}</td>
+          <td>${x.row.p_national_id ? esc(x.row.p_national_id.slice(0, 2)) + '＊＊＊＊＊' + esc(x.row.p_national_id.slice(-2)) : '<span class="hint">不改密碼</span>'}</td>
+          <td>${esc([x.row.p_school, x.row.p_department].filter(Boolean).join(' ') || '—')}</td>
+          <td>${x.err === 'SKIP' ? '範例，略過' : x.err ? `⚠ ${esc(x.err)}` : '✓'}</td></tr>`).join('')}</tbody>
+      </table></div>
+      ${items.length > 300 ? `<p class="hint">只顯示前 300 列，共 ${items.length} 列。</p>` : ''}
+      <p class="hint" style="margin:6px 0 0">同一支手機已經是學員的話，會更新他的資料；身分證字號留空就不會改密碼。</p>
+      <div class="btn-row" style="justify-content:flex-start;margin-top:10px">
+        <button type="button" class="btn btn-green" data-act="imp-go" ${good.length ? '' : 'disabled'}>確認匯入 ${good.length} 筆${bad.length ? '（有問題的先略過）' : ''}</button>
+        <button type="button" class="btn btn-line" data-act="imp-cancel">取消</button>
+      </div>`;
+  }
+
+  let pendingImport = null;   // { items, slug }
+
+  async function runImport() {
+    const { items, slug } = pendingImport;
+    const out = document.getElementById('bulkMsg');
+    const todo = items.filter((x) => !x.err);
+    const fails = items.filter((x) => x.err && x.err !== 'SKIP').map((x) => ({ ...x }));
+    let ok = 0, created = 0;
+    document.getElementById('impPreview').innerHTML = '';
+    for (let i = 0; i < todo.length; i++) {
+      out.innerHTML = `<div class="msg msg-info">匯入中… ${i + 1} / ${todo.length}（請勿關閉頁面）</div>`;
+      try { const r = await api.upsertStudent(todo[i].row); ok++; if (r?.created) created++; }
+      catch (err) { fails.push({ ...todo[i], err: errText(err) }); }
+    }
+    pendingImport = null;
+    st.lastImportFails = fails;
+    await viewStudents();
+    document.getElementById('bulkMsg').innerHTML = `<div class="msg ${fails.length ? 'msg-err' : 'msg-ok'}">
+      匯入完成：成功 ${ok} 筆（新增 ${created}、更新 ${ok - created}）${fails.length ? `，失敗 ${fails.length} 筆` : ''}
+      ${fails.length ? `<div style="margin-top:6px">${fails.slice(0, 20).map((x) => `第 ${x.line} 列（${esc(x.row.p_full_name || x.cols[0] || '')}）：${esc(x.err)}`).join('<br>')}${fails.length > 20 ? '<br>…' : ''}</div>
+        <button type="button" class="btn btn-line" style="margin-top:10px" data-act="imp-fails">⬇ 下載失敗清單 CSV（修正後可再上傳）</button>` : ''}</div>`;
+  }
+
   async function viewStudents() {
     stopPoll(); st.view = 'students';
     $app.innerHTML = shell('<div class="loading"><div class="spinner"></div>載入中…</div>');
@@ -586,10 +713,23 @@
 
           <h2 class="section-title">批次匯入</h2>
           <form class="card form" id="bulkForm">
-            <p class="hint" style="margin:0">從 Excel／Google 試算表複製貼上即可，欄位順序：<br><strong>${CSV_COLS.join('、')}</strong><br>第一列是標題會自動略過。</p>
-            <textarea id="bulk" rows="7" style="width:100%;border:1.5px solid #cfd0dc;border-radius:12px;padding:10px;font:inherit;font-size:15px" placeholder="0911222333	A123456789	王小明	ming@example.com	○○大學	資訊管理系	2004-05-20	台北市…"></textarea>
+            <ol class="imp-steps">
+              <li>下載範本，用 Excel 或 Google 試算表填好（<strong>手機、姓名</strong>必填，新學員要填<strong>身分證字號</strong>當初始密碼）</li>
+              <li>存成 CSV 後上傳，先預覽檢查，確認後再匯入</li>
+            </ol>
+            <button type="button" class="btn btn-line btn-block" data-act="csv-template">⬇ 下載學員匯入範本 CSV</button>
+            <label class="imp-drop" id="impDrop">
+              <input type="file" id="impFile" accept=".csv,text/csv,.txt">
+              <span class="imp-ic" aria-hidden="true">📄</span>
+              <span><strong>選擇 CSV 檔案</strong><br><span class="hint">或把檔案拖曳到這裡</span></span>
+            </label>
+            <details class="imp-paste"><summary>或從 Excel 直接複製貼上</summary>
+              <textarea id="bulk" rows="6" placeholder="連同標題列一起複製貼上即可"></textarea>
+              <button type="button" class="btn btn-line btn-block" data-act="imp-paste" style="margin-top:8px">預覽貼上的資料</button>
+            </details>
             <div id="bulkMsg"></div>
-            <button class="btn btn-primary btn-block" type="submit">開始匯入</button>
+            <div id="impPreview"></div>
+            <p class="hint" style="margin:0">欄位：${CSV_COLS.join('、')}。有標題列時順序不拘；Excel 存成「CSV」或「CSV UTF-8」都可以。名字以「範例」開頭的列會自動略過。</p>
           </form>
         </div>
         <div>
@@ -635,27 +775,35 @@
         await viewStudents();
       } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
     });
-    document.getElementById('bulkForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    const startPreview = (text, source) => {
       const out = document.getElementById('bulkMsg');
-      const lines = document.getElementById('bulk').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const rows = lines.map((l) => l.split(l.includes('\t') ? '\t' : ',').map((c) => c.trim()))
-        .filter((c) => !/手機|phone/i.test(c[0]));
-      if (!rows.length) { out.innerHTML = '<div class="msg msg-err">沒有可匯入的資料</div>'; return; }
-      const b = e.target.querySelector('button'); b.disabled = true;
-      let ok = 0; const fails = [];
-      for (let i = 0; i < rows.length; i++) {
-        out.innerHTML = `<div class="msg msg-info">匯入中… ${i + 1} / ${rows.length}</div>`;
-        const r = toRpcRow(rows[i], slug);
-        const bad = !/^09\d{8}$/.test(r.p_phone) ? '手機號碼格式不對' : (r.p_national_id && !/^[A-Z][0-9A-D]\d{8}$/.test(r.p_national_id)) ? '身分證字號格式不對' : !r.p_full_name ? '姓名必填' : '';
-        if (bad) { fails.push(`第 ${i + 1} 筆（${rows[i][2] || rows[i][0] || ''}）：${bad}`); continue; }
-        try { await api.upsertStudent(r); ok++; }
-        catch (err) { fails.push(`第 ${i + 1} 筆（${rows[i][2] || rows[i][0] || ''}）：${errText(err)}`); }
-      }
-      document.getElementById('bulk').value = '';
-      await viewStudents();
-      document.getElementById('bulkMsg').innerHTML = `<div class="msg ${fails.length ? 'msg-err' : 'msg-ok'}">完成：成功 ${ok} 筆${fails.length ? `，失敗 ${fails.length} 筆<br>${fails.map(esc).join('<br>')}` : ''}</div>`;
-    });
+      const { data, hasHeader, missing } = mapCsvRows(parseDelimited(text));
+      if (missing.length) { out.innerHTML = `<div class="msg msg-err">${esc(source)}的標題列找不到「${missing.join('、')}」欄位，請用範本的標題。</div>`; return; }
+      if (!data.length) { out.innerHTML = `<div class="msg msg-err">${esc(source)}裡沒有學員資料。</div>`; return; }
+      if (data.length > 2000) { out.innerHTML = '<div class="msg msg-err">一次最多匯入 2000 筆，請分批上傳。</div>'; return; }
+      pendingImport = { items: checkImportRows(data, slug), slug };
+      out.innerHTML = `<div class="msg msg-info">已讀取${esc(source)}：${data.length} 列${hasHeader ? '' : '（沒有標題列，照範本欄位順序讀取）'}，請確認下方預覽。</div>`;
+      document.getElementById('impPreview').innerHTML = previewHtml(pendingImport.items);
+      document.getElementById('impPreview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const loadFile = async (f) => {
+      if (!f) return;
+      if (f.size > 5 * 1048576) { document.getElementById('bulkMsg').innerHTML = '<div class="msg msg-err">檔案太大（超過 5MB）</div>'; return; }
+      if (/\.xlsx?$/i.test(f.name)) { document.getElementById('bulkMsg').innerHTML = '<div class="msg msg-err">這是 Excel 檔，請在 Excel 選「另存新檔」→ 檔案類型選「CSV UTF-8」再上傳。</div>'; return; }
+      try { startPreview(await readCsvFile(f), `「${f.name}」`); }
+      catch (err) { document.getElementById('bulkMsg').innerHTML = `<div class="msg msg-err">讀不到檔案：${esc(errText(err))}</div>`; }
+    };
+    document.getElementById('impFile').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
+    const drop = document.getElementById('impDrop');
+    ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+    document.getElementById('bulkForm').addEventListener('submit', (e) => e.preventDefault());
+    st._pastePreview = () => {
+      const t = document.getElementById('bulk').value;
+      if (!t.trim()) { toast('請先貼上資料'); return; }
+      startPreview(t, '貼上的資料');
+    };
   }
 
   function showStudentDetail(uid) {
@@ -1143,6 +1291,16 @@
       else if (act === 'course-del') { if (!window.confirm('確定要刪除這堂課嗎？\n這堂課的出席紀錄也會一起刪除，無法復原。\n（只是暫時不想顯示的話，請改用「上架」開關。）')) return; await api.deleteSession(el.dataset.id); toast('已刪除'); await viewCourses(); }
       else if (act === 'news-toggle') { await api.saveNews({ is_published: el.dataset.on === '1' }, el.dataset.id); await viewCourses(); }
       else if (act === 'news-del') { if (!window.confirm('確定要刪除這則消息嗎？')) return; await api.deleteNews(el.dataset.id); await viewCourses(); }
+      else if (act === 'csv-template') {
+        downloadCsv('學員匯入範本.csv', CSV_COLS, TEMPLATE_ROWS);
+      }
+      else if (act === 'imp-paste') { st._pastePreview && st._pastePreview(); }
+      else if (act === 'imp-cancel') { pendingImport = null; document.getElementById('impPreview').innerHTML = ''; document.getElementById('bulkMsg').innerHTML = ''; }
+      else if (act === 'imp-go') { if (!pendingImport) return; el.disabled = true; await runImport(); }
+      else if (act === 'imp-fails') {
+        const f = st.lastImportFails || [];
+        downloadCsv(`匯入失敗清單_${stamp()}.csv`, [...CSV_COLS, '失敗原因'], f.map((x) => [...x.cols, x.err]));
+      }
       else if (act === 'stu-detail') { showStudentDetail(el.dataset.uid); }
       else if (act === 'stu-close') { st.detailUid = null; document.getElementById('stuDetail').innerHTML = ''; }
       else if (act === 'persona') { api.setPersona(api.user().personas[Number(el.dataset.i)]); await afterLogin(); }

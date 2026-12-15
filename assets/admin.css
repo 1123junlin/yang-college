@@ -92,3 +92,21 @@
 }
 .region-seg { margin: 4px 0 0; }
 @media (max-width: 719px) { .region-seg { display: grid; grid-template-columns: repeat(3, 1fr); } }
+
+/* CSV 批次匯入 */
+.imp-steps { margin: 0; padding-left: 22px; color: var(--ink-2); font-size: 15px; }
+.imp-steps li { margin-bottom: 4px; }
+.imp-drop { display: flex; align-items: center; gap: 14px; border: 2px dashed #b9b5d9; border-radius: 14px; padding: 18px; cursor: pointer; background: #faf9ff; position: relative; }
+.imp-drop.over { border-color: var(--green-dark); background: var(--green-soft); }
+.imp-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.imp-ic { font-size: 32px; }
+.imp-paste summary { cursor: pointer; color: var(--purple-700); font-weight: 600; padding: 4px 0; }
+.imp-paste textarea { width: 100%; border: 1.5px solid #cfd0dc; border-radius: 12px; padding: 10px; font: inherit; font-size: 15px; margin-top: 8px; }
+.imp-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.pill-red { background: #fdecec; color: #a42020; }
+.imp-table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: 12px; }
+.imp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.imp-table th, .imp-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.imp-table th { position: sticky; top: 0; background: #f3f2fa; z-index: 1; }
+.imp-table tr.bad td { background: #fff4f4; color: #a42020; }
+.imp-table tr.skip td { color: var(--ink-3); }
