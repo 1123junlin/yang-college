@@ -110,3 +110,7 @@
 .imp-table th { position: sticky; top: 0; background: #f3f2fa; z-index: 1; }
 .imp-table tr.bad td { background: #fff4f4; color: #a42020; }
 .imp-table tr.skip td { color: var(--ink-3); }
+
+/* 學員資料編輯 */
+.stu-edit { background: #faf9ff; border: 1.5px solid #dcd8f2; border-radius: 14px; padding: 14px; }
+.se-pw summary { cursor: pointer; color: var(--purple-700); font-weight: 600; }

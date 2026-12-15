@@ -25,6 +25,7 @@ supabase/07_public_info.sql   課程首頁公開資訊：課程表、最新消�
 supabase/08_course_content.sql 課程上架：宣傳圖片、行銷文案、報名連結、講師頭銜、地點（執行一次）
 supabase/09_payments.sql      繳費紀錄、課程費用、助教帳號（執行一次）
 supabase/10_checkin_regions.sql 多地同時開課：同一堂課只能報到一次（執行一次）
+supabase/11_student_edit.sql  後台修改學員資料（含改手機帳號、重設密碼）（執行一次）
 assets/demo-data.js           示範模式的測試帳號、課程表（正式上線後不會用到）
 CNAME                 自訂網域 yang-college.com
 ```
@@ -37,7 +38,7 @@ CNAME                 自訂網域 yang-college.com
    - Region 選 **Northeast Asia (Tokyo)** 或 **Southeast Asia (Singapore)**，台灣連線比較快
    - 資料庫密碼請存在密碼管理器
 2. 左側 **SQL Editor** → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run
-3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql`、`09_payments.sql`、`10_checkin_regions.sql` → 各按一次 Run
+3. 依序貼上 `02_seed_projects.sql`、`04_checkin.sql`、`05_phone_login.sql`、`06_handouts.sql`、`07_public_info.sql`、`08_course_content.sql`、`09_payments.sql`、`10_checkin_regions.sql`、`11_student_edit.sql` → 各按一次 Run
 4. **Authentication → Sign In / Providers**
    - Email：開啟
    - **關閉「Allow new users to sign up」**（帳號只能由行政開通，外人不能自己註冊）
@@ -79,6 +80,7 @@ SUPABASE_ANON_KEY: 'eyJhbGciOi...',
 
 - **帳號＝手機號碼、密碼＝身分證字號**（大小寫都可以），學員登入後可在「個人資料」自行改密碼
 - 新增學員：admin.html →「學員管理」，單筆輸入或 **CSV 批次匯入**（管理員、助教都能用）；可用姓名／手機查詢學員、匯出 CSV
+- 修改學員資料：「學員管理」或「繳費管理」點學員 →「✏️ 編輯資料」，可改姓名、手機（＝登入帳號）、Email、學校、科系、生日、地址，也可重設密碼（需先執行 `11_student_edit.sql`）
 - CSV 批次匯入：
   1. 按「下載學員匯入範本 CSV」（或用 `assets/templates/學員匯入範本.csv`）
   2. 用 Excel／Google 試算表填好：**手機、姓名**必填；新學員要填**身分證字號**（初始密碼）；Email、學校、科系、生日、地址選填

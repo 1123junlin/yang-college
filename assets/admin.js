@@ -44,6 +44,10 @@
     if (/BAD_IMAGE/.test(m)) return '圖片格式不支援，請用 JPG、PNG 或 WebP';
     if (/STORAGE_FULL/.test(m)) return '示範模式的瀏覽器空間已滿，請刪掉幾張宣傳圖片再試';
     if (/BAD_PHONE/.test(m)) return '手機號碼格式不對（09 開頭共 10 碼）';
+    if (/PHONE_TAKEN/.test(m)) return '這支手機已經是其他學員的帳號';
+    if (/PASSWORD_TOO_SHORT/.test(m)) return '新密碼至少 6 個字元';
+    if (/FORBIDDEN_STAFF_ACCOUNT/.test(m)) return '助教不能修改管理員或其他助教的手機和密碼';
+    if (/STUDENT_NOT_FOUND/.test(m)) return '找不到這位學員，請重新整理';
     if (/BAD_NATIONAL_ID/.test(m)) return '身分證字號格式不對';
     if (/NATIONAL_ID_REQUIRED/.test(m)) return '新學員必須填身分證字號（當作初始密碼）';
     if (/NAME_REQUIRED/.test(m)) return '姓名必填';
@@ -150,7 +154,7 @@
     async sessions(pid) { return demo.sessions.filter((s) => s.project_id === pid).sort((a, b) => b.session_date.localeCompare(a.session_date)); },
     async students() { return demo.students; },
     async roster() {
-      return demo.students.map((x) => ({ email: '', school: '示範大學', department: '企業管理系', ...x, birthday: null, address: null, enrolled_at: '2026-09-01' }));
+      return demo.students.map((x) => ({ email: '', school: '示範大學', department: '企業管理系', birthday: null, address: null, enrolled_at: '2026-09-01', ...x }));
     },
     async projectAttendance() {
       const out = [];
@@ -170,6 +174,14 @@
     async uploadHandout(pid, _slug, file, title, lecturer) { await sleep(600); demo.handouts.unshift({ id: 'h' + Date.now(), project_id: pid, title, lecturer, file_size: file.size, is_published: true }); },
     async setHandoutPublished(id, on) { demo.handouts.find((h) => h.id === id).is_published = on; },
     async deleteHandout(id) { demo.handouts = demo.handouts.filter((h) => h.id !== id); },
+    async updateStudent(r) {
+      await sleep(250);
+      const x = demo.students.find((y) => y.user_id === r.p_user);
+      if (!x) throw new Error('STUDENT_NOT_FOUND');
+      if (demo.students.some((y) => y.phone === r.p_phone && y.user_id !== r.p_user)) throw new Error('PHONE_TAKEN');
+      Object.assign(x, { full_name: r.p_full_name, phone: r.p_phone, email: r.p_email || '', school: r.p_school || '', department: r.p_department || '', birthday: r.p_birthday || null, address: r.p_address || null });
+      return { user_id: x.user_id };
+    },
     async upsertStudent(r) {
       await sleep(150);
       const ex = demo.students.find((x) => x.phone === r.p_phone);
@@ -262,6 +274,7 @@
     },
     async attendance(sid) { return must(await sb.from('attendance').select('user_id,attended_via,checked_at').eq('session_id', sid)); },
     async upsertStudent(r) { return must(await sb.rpc('admin_upsert_student', r)); },
+    async updateStudent(r) { return must(await sb.rpc('admin_update_student', r)); },
     async roster(pid) {
       const rows = must(await sb.from('enrollments').select('user_id,student_no,status,enrolled_at,profiles(full_name,login_phone,email,school,department,birthday,address)').eq('project_id', pid));
       return rows.map((r) => ({ user_id: r.user_id, student_no: r.student_no, status: r.status, enrolled_at: r.enrolled_at, full_name: r.profiles?.full_name || '', phone: r.profiles?.login_phone || '', email: r.profiles?.email || '', school: r.profiles?.school || '', department: r.profiles?.department || '', birthday: r.profiles?.birthday || '', address: r.profiles?.address || '' }));
@@ -825,13 +838,60 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px"><h4 style="margin:0">繳費紀錄</h4>
         <button class="btn btn-green btn-sm" data-act="pay-new" data-uid="${esc(uid)}">＋ 登記繳費</button></div>
       ${pays.map(payRow).join('') || '<div class="hint">尚無繳費紀錄</div>'}
-      <h4 style="margin:16px 0 6px">基本資料</h4>
-      <div class="kv">${kv.map(([k, v]) => `<div class="item"><span class="k">${k}</span><span class="v">${esc(v || '—')}</span></div>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px"><h4 style="margin:0">基本資料</h4>
+        <button class="btn btn-line btn-sm" data-act="stu-edit" data-uid="${esc(uid)}">✏️ 編輯資料</button></div>
+      <div id="stuInfo"><div class="kv">${kv.map(([k, v]) => `<div class="item"><span class="k">${k}</span><span class="v">${esc(v || '—')}</span></div>`).join('')}</div></div>
       <h4 style="margin:16px 0 6px">上課紀錄</h4>
       ${list.map((a) => `<div class="stu"><div><div class="nm" style="font-weight:600">${esc(a.title)}</div><div class="sub">${esc(a.session_date)}｜${esc(a.attended_via)}</div></div></div>`).join('') || '<div class="hint">尚無出席紀錄</div>'}
-      <p class="hint">要修改基本資料，請到「學員管理」用同一支手機重新儲存。</p>
     </div>`;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function studentEditForm(uid) {
+    const x = st.roster.find((r) => r.user_id === uid); if (!x) return;
+    const box = document.getElementById('stuInfo');
+    const v = (k) => esc(x[k] || '');
+    box.innerHTML = `<form class="form stu-edit" id="seForm" novalidate>
+      <div id="seMsg" role="alert"></div>
+      <div class="field"><label for="se_name">姓名 *</label><input id="se_name" value="${v('full_name')}"></div>
+      <div class="field"><label for="se_phone">手機（登入帳號）*</label><input id="se_phone" type="tel" inputmode="numeric" value="${v('phone')}">
+        <div class="hint" style="margin-top:4px">改手機＝改登入帳號，學員之後要用新手機登入</div></div>
+      <div class="field"><label for="se_email">Email</label><input id="se_email" type="email" value="${v('email')}"></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="se_school">學校</label><input id="se_school" value="${v('school')}"></div>
+        <div class="field"><label for="se_dept">科系</label><input id="se_dept" value="${v('department')}"></div>
+      </div>
+      <div class="field"><label for="se_bd">生日</label><input id="se_bd" type="date" value="${v('birthday')}"></div>
+      <div class="field"><label for="se_addr">地址</label><input id="se_addr" value="${v('address')}"></div>
+      <details class="se-pw"><summary>重設密碼（選填）</summary>
+        <div class="field" style="margin-top:8px"><label for="se_pw">新密碼</label><input id="se_pw" autocomplete="off" autocapitalize="characters" placeholder="例如學員的身分證字號；留空＝不改">
+        <div class="hint" style="margin-top:4px">學員忘記密碼時使用，至少 6 個字元</div></div>
+      </details>
+      <div class="btn-row" style="justify-content:flex-start">
+        <button class="btn btn-green" type="submit">儲存修改</button>
+        <button class="btn btn-line" type="button" data-act="stu-edit-cancel" data-uid="${esc(uid)}">取消</button>
+      </div>
+    </form>`;
+    document.getElementById('se_name').focus();
+    document.getElementById('seForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const g = (id) => document.getElementById(id).value.trim();
+      const m = document.getElementById('seMsg');
+      const phone = normPhone(g('se_phone'));
+      const pw = normPw(g('se_pw'));
+      if (!g('se_name')) { m.innerHTML = '<div class="msg msg-err">姓名必填</div>'; return; }
+      if (!/^09\d{8}$/.test(phone) && !(DEMO && phone === x.phone)) { m.innerHTML = '<div class="msg msg-err">手機號碼格式不對（09 開頭共 10 碼）</div>'; return; }
+      if (g('se_email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g('se_email'))) { m.innerHTML = '<div class="msg msg-err">Email 格式不對</div>'; return; }
+      if (pw && pw.length < 6) { m.innerHTML = '<div class="msg msg-err">新密碼至少 6 個字元</div>'; return; }
+      if (phone !== x.phone && !window.confirm(`確定把 ${x.full_name} 的手機（登入帳號）從 ${x.phone} 改成 ${phone} 嗎？\n學員之後要用新手機登入。`)) return;
+      const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        await api.updateStudent({ p_user: uid, p_phone: phone, p_full_name: g('se_name'), p_email: g('se_email') || null, p_school: g('se_school') || null,
+          p_department: g('se_dept') || null, p_birthday: g('se_bd') || null, p_address: g('se_addr') || null, p_reset_password: pw || null });
+        toast('已儲存學員資料' + (pw ? '，並重設密碼' : ''));
+        await refreshPeopleView(uid);
+      } catch (err) { m.innerHTML = `<div class="msg msg-err">${esc(errText(err))}</div>`; b.disabled = false; }
+    });
   }
 
   function downloadCsv(name, header, rows) {
@@ -1302,6 +1362,8 @@
         downloadCsv(`匯入失敗清單_${stamp()}.csv`, [...CSV_COLS, '失敗原因'], f.map((x) => [...x.cols, x.err]));
       }
       else if (act === 'stu-detail') { showStudentDetail(el.dataset.uid); }
+      else if (act === 'stu-edit') { studentEditForm(el.dataset.uid); }
+      else if (act === 'stu-edit-cancel') { showStudentDetail(el.dataset.uid); }
       else if (act === 'stu-close') { st.detailUid = null; document.getElementById('stuDetail').innerHTML = ''; }
       else if (act === 'persona') { api.setPersona(api.user().personas[Number(el.dataset.i)]); await afterLogin(); }
       else if (act === 'persona-switch') { api.setPersona({ role: null, name: '' }); st.role = null; st.view = 'sessions'; viewPersona(); }
